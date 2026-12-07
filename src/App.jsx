@@ -1,0 +1,506 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Bell, X, Smartphone, Maximize2 } from 'lucide-react';
+import BottomNavigation from './components/BottomNavigation';
+import { BrandLogoMark } from './components/WellnessIllustrations';
+import Home from './pages/Home';
+import Meals from './pages/Meals';
+import Yoga from './pages/Yoga';
+import YogaDetails from './pages/YogaDetails';
+import Activity from './pages/Activity';
+import Profile from './pages/Profile';
+import Login from './pages/Login';
+import { useLocalStorage } from './hooks/useLocalStorage';
+import { getTodayKey } from './utils/dateKey';
+import { fetchMealPlanFromPublic } from './utils/mealPlanLoader';
+import { sendWellnessNotification } from './utils/notifications';
+
+const DEFAULT_PROFILE = {
+  name: '',
+  age: '',
+  heightCm: '',
+  weightKg: '',
+  focus: 'Balanced Routine',
+  stepGoal: 6000,
+  waterGoalMl: 2200,
+};
+
+const DEFAULT_REMINDERS = {
+  water: { label: 'Drink Water', time: '10:00', enabled: true },
+  steps: { label: 'Daily Steps Check-In', time: '16:30', enabled: true },
+  yoga: { label: 'Yoga Practice', time: '18:00', enabled: true },
+  meals: { label: 'Nourishing Meal Reminder', time: '13:00', enabled: false },
+  bedtime: { label: 'Bedtime Wind-Down', time: '22:00', enabled: false },
+};
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('home');
+  const [selectedYogaPose, setSelectedYogaPose] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const [profile, setProfile] = useLocalStorage('lunaflow_profile', DEFAULT_PROFILE);
+  const [reminders, setReminders] = useLocalStorage('lunaflow_reminders', DEFAULT_REMINDERS);
+  const [stepsByDay, setStepsByDay] = useLocalStorage('lunaflow_steps_by_day', {});
+  const [waterByDay, setWaterByDay] = useLocalStorage('lunaflow_water_by_day', {});
+  const [yogaByDay, setYogaByDay] = useLocalStorage('lunaflow_yoga_by_day', {});
+  const [completedMeals, setCompletedMeals] = useLocalStorage('lunaflow_completed_meals', {});
+  const [checkedGroceries, setCheckedGroceries] = useLocalStorage('lunaflow_groceries', {});
+  const [checkedHabits, setCheckedHabits] = useLocalStorage('lunaflow_meal_habits', {});
+  const [selectedMealDay, setSelectedMealDay] = useLocalStorage('lunaflow_selected_meal_day', 1);
+  const [customMealPlan, setCustomMealPlan] = useLocalStorage('lunaflow_custom_meal_plan', null);
+  const [viewMode, setViewMode] = useLocalStorage('lunaflow_view_mode', 'mobile');
+  const [isLoggedIn, setIsLoggedIn] = useLocalStorage('lunaflow_logged_in', false);
+  const [theme, setTheme] = useLocalStorage('lunaflow_theme_mode', 'system');
+
+  const [mealPlan, setMealPlan] = useState(customMealPlan);
+  const [mealPlanError, setMealPlanError] = useState('');
+
+  const todayKey = getTodayKey();
+
+  useEffect(() => {
+    const applyResolvedTheme = () => {
+      const prefersDark =
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const resolved = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme;
+      document.documentElement.setAttribute('data-theme', resolved === 'dark' ? 'dark' : 'light');
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', resolved === 'dark' ? '#17110F' : '#FFF8F2');
+      }
+    };
+
+    applyResolvedTheme();
+
+    if (theme === 'system' && typeof window !== 'undefined' && window.matchMedia) {
+      const mql = window.matchMedia('(prefers-color-scheme: dark)');
+      mql.addEventListener('change', applyResolvedTheme);
+      return () => mql.removeEventListener('change', applyResolvedTheme);
+    }
+    return undefined;
+  }, [theme]);
+
+  // Dynamically load data/meal_plan_30day.json on mount when no custom/edited plan is saved
+  useEffect(() => {
+    if (customMealPlan) return undefined;
+    let active = true;
+    fetchMealPlanFromPublic()
+      .then((loaded) => {
+        if (!active) return;
+        setMealPlan(loaded);
+        setMealPlanError('');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setMealPlan(null);
+        setMealPlanError(err.message || 'Unable to load data/meal_plan_30day.json');
+      });
+    return () => {
+      active = false;
+    };
+  }, [customMealPlan]);
+
+  // Auto-dismiss in-app toast
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  // Check scheduled reminders once per minute while app is open
+  useEffect(() => {
+    const checkReminders = () => {
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      Object.entries(reminders || {}).forEach(([, cfg]) => {
+        if (cfg?.enabled && cfg.time === hhmm) {
+          sendWellnessNotification('GlowWithMe Reminder', `Time for: ${cfg.label}`, setToast);
+        }
+      });
+    };
+    const interval = window.setInterval(checkReminders, 60000);
+    return () => window.clearInterval(interval);
+  }, [reminders]);
+
+  const todayStepsEntries = stepsByDay[todayKey] || [];
+  const todayWaterEntries = waterByDay[todayKey] || [];
+  const todayYogaSessions = yogaByDay[todayKey] || [];
+
+  const todayStepsTotal = todayStepsEntries.reduce((s, e) => s + Number(e.steps || 0), 0);
+  const todayWaterTotal = todayWaterEntries.reduce((s, e) => s + Number(e.amount || 0), 0);
+
+  const todayMealDayKey = `day-${selectedMealDay}`;
+  const todayMealsCompletedCount = Object.values(completedMeals[todayMealDayKey] || {}).filter(
+    Boolean
+  ).length;
+
+  const handleAddSteps = useCallback(
+    (steps, source = 'manual') => {
+      setStepsByDay((prev) => {
+        const current = prev[todayKey] || [];
+        const nextList = [
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            steps,
+            source,
+            timestamp: new Date().toISOString(),
+          },
+          ...current,
+        ];
+        const newTotal = nextList.reduce((s, e) => s + Number(e.steps || 0), 0);
+        const prevTotal = current.reduce((s, e) => s + Number(e.steps || 0), 0);
+        if (prevTotal < profile.stepGoal && newTotal >= profile.stepGoal) {
+          sendWellnessNotification(
+            'Step Goal Reached!',
+            `You reached your ${profile.stepGoal.toLocaleString()} step goal today.`,
+            setToast
+          );
+        }
+        return { ...prev, [todayKey]: nextList };
+      });
+    },
+    [todayKey, profile.stepGoal, setStepsByDay]
+  );
+
+  const handleRemoveStepEntry = useCallback(
+    (id) => {
+      setStepsByDay((prev) => ({
+        ...prev,
+        [todayKey]: (prev[todayKey] || []).filter((e) => e.id !== id),
+      }));
+    },
+    [todayKey, setStepsByDay]
+  );
+
+  const handleAddWater = useCallback(
+    (amount) => {
+      setWaterByDay((prev) => {
+        const current = prev[todayKey] || [];
+        const nextList = [
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            amount,
+            timestamp: new Date().toISOString(),
+          },
+          ...current,
+        ];
+        const newTotal = nextList.reduce((s, e) => s + Number(e.amount || 0), 0);
+        const prevTotal = current.reduce((s, e) => s + Number(e.amount || 0), 0);
+        if (prevTotal < profile.waterGoalMl && newTotal >= profile.waterGoalMl) {
+          sendWellnessNotification(
+            'Hydration Goal Reached!',
+            `You reached ${profile.waterGoalMl} ml of water today.`,
+            setToast
+          );
+        }
+        return { ...prev, [todayKey]: nextList };
+      });
+    },
+    [todayKey, profile.waterGoalMl, setWaterByDay]
+  );
+
+  const handleRemoveWaterEntry = useCallback(
+    (id) => {
+      setWaterByDay((prev) => ({
+        ...prev,
+        [todayKey]: (prev[todayKey] || []).filter((e) => e.id !== id),
+      }));
+    },
+    [todayKey, setWaterByDay]
+  );
+
+  const handleResetWaterToday = useCallback(() => {
+    setWaterByDay((prev) => ({ ...prev, [todayKey]: [] }));
+  }, [todayKey, setWaterByDay]);
+
+  const handleMarkYogaCompleted = useCallback(
+    (pose) => {
+      setYogaByDay((prev) => {
+        const current = prev[todayKey] || [];
+        return {
+          ...prev,
+          [todayKey]: [
+            {
+              id: `${Date.now()}-${pose.id}`,
+              poseId: pose.id,
+              poseName: pose.name,
+              timestamp: new Date().toISOString(),
+            },
+            ...current,
+          ],
+        };
+      });
+      setToast({
+        id: Date.now(),
+        title: 'Yoga Session Logged',
+        body: `Completed ${pose.shortName || pose.name}.`,
+      });
+    },
+    [todayKey, setYogaByDay]
+  );
+
+  const handleToggleMeal = useCallback(
+    (dayKey, mealKey) => {
+      setCompletedMeals((prev) => {
+        const dayObj = prev[dayKey] || {};
+        return {
+          ...prev,
+          [dayKey]: {
+            ...dayObj,
+            [mealKey]: !dayObj[mealKey],
+          },
+        };
+      });
+    },
+    [setCompletedMeals]
+  );
+
+  const handleEditMeal = useCallback(
+    (dayNumber, mealKey, updatedMeal) => {
+      setMealPlan((prev) => {
+        if (!prev?.days) return prev;
+        const nextPlan = {
+          ...prev,
+          days: prev.days.map((d) =>
+            d.day === dayNumber ? { ...d, [mealKey]: updatedMeal } : d
+          ),
+        };
+        setCustomMealPlan(nextPlan);
+        return nextPlan;
+      });
+      setToast({
+        id: Date.now(),
+        title: 'Meal Updated',
+        body: `Saved changes to Day ${dayNumber} ${updatedMeal.type}.`,
+      });
+    },
+    [setCustomMealPlan]
+  );
+
+  const handleToggleGrocery = useCallback(
+    (label) => {
+      setCheckedGroceries((prev) => ({ ...prev, [label]: !prev[label] }));
+    },
+    [setCheckedGroceries]
+  );
+
+  const handleToggleHabit = useCallback(
+    (habitId) => {
+      setCheckedHabits((prev) => ({ ...prev, [habitId]: !prev[habitId] }));
+    },
+    [setCheckedHabits]
+  );
+
+  const handleUpdateProfile = useCallback(
+    (patch) => setProfile((prev) => ({ ...prev, ...patch })),
+    [setProfile]
+  );
+
+  const handleUpdateReminder = useCallback(
+    (key, patch) => {
+      setReminders((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], ...patch },
+      }));
+    },
+    [setReminders]
+  );
+
+  const handleResetAllData = () => {
+    setProfile(DEFAULT_PROFILE);
+    setReminders(DEFAULT_REMINDERS);
+    setStepsByDay({});
+    setWaterByDay({});
+    setYogaByDay({});
+    setCompletedMeals({});
+    setCheckedGroceries({});
+    setCheckedHabits({});
+    setSelectedMealDay(1);
+    setCustomMealPlan(null);
+    setIsLoggedIn(false);
+    setToast({ id: Date.now(), title: 'Data Reset', body: 'All local wellness logs cleared.' });
+  };
+
+  const handleNavigate = (tab) => {
+    setSelectedYogaPose(null);
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const completedPosesToday = todayYogaSessions.map((s) => s.poseId);
+
+  return (
+    <div className={`app-shell ${viewMode === 'fullscreen' ? 'fullscreen-view' : ''}`}>
+      <div className="view-mode-bar">
+        <div className="row-center" style={{ gap: 8 }}>
+          <BrandLogoMark size={26} />
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.1 }}>
+              GlowWithMe
+            </div>
+            <div className="muted-note" style={{ fontSize: '0.66rem', lineHeight: 1.1 }}>
+              Bloom into balance.
+            </div>
+          </div>
+        </div>
+        <div className="view-mode-toggle" role="group" aria-label="Layout view mode">
+          <button
+            type="button"
+            className={`view-mode-btn ${viewMode === 'mobile' ? 'active' : ''}`}
+            onClick={() => setViewMode('mobile')}
+          >
+            <Smartphone size={12} /> Mobile View
+          </button>
+          <button
+            type="button"
+            className={`view-mode-btn ${viewMode === 'fullscreen' ? 'active' : ''}`}
+            onClick={() => setViewMode('fullscreen')}
+          >
+            <Maximize2 size={12} /> Full Screen
+          </button>
+        </div>
+      </div>
+
+      {toast ? (
+        <div className="inapp-toast" role="status" aria-live="polite">
+          <div className="row-center" style={{ gap: 10 }}>
+            <Bell size={18} color="var(--primary)" />
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>{toast.title}</div>
+              <div className="muted-note">{toast.body}</div>
+            </div>
+          </div>
+          <button type="button" onClick={() => setToast(null)} aria-label="Dismiss notification">
+            <X size={16} color="var(--text-muted)" />
+          </button>
+        </div>
+      ) : null}
+
+      <main>
+        {!isLoggedIn ? (
+          <Login
+            initialProfile={profile}
+            onCompleteLogin={(details) => {
+              handleUpdateProfile(details);
+              setIsLoggedIn(true);
+              setActiveTab('home');
+            }}
+            onSkipGuest={() => {
+              setIsLoggedIn(true);
+              setActiveTab('home');
+            }}
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'home' ? (
+          <Home
+            profile={profile}
+            todayKey={todayKey}
+            todaySteps={todayStepsTotal}
+            todayWaterMl={todayWaterTotal}
+            todayYogaSessions={todayYogaSessions}
+            todayMealsCompletedCount={todayMealsCompletedCount}
+            completedMeals={completedMeals}
+            mealPlan={mealPlan}
+            selectedMealDay={selectedMealDay}
+            reminders={reminders}
+            allWaterByDay={waterByDay}
+            allStepsByDay={stepsByDay}
+            allYogaByDay={yogaByDay}
+            onQuickAddWater={handleAddWater}
+            onResetWaterToday={handleResetWaterToday}
+            onToggleMeal={handleToggleMeal}
+            onNavigate={handleNavigate}
+            onSelectYogaPose={(pose) => {
+              setActiveTab('yoga');
+              setSelectedYogaPose(pose);
+            }}
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'meals' ? (
+          <Meals
+            mealPlan={mealPlan}
+            mealPlanError={mealPlanError}
+            selectedDay={selectedMealDay}
+            onSelectDay={setSelectedMealDay}
+            completedMeals={completedMeals}
+            onToggleMeal={handleToggleMeal}
+            onEditMeal={handleEditMeal}
+            checkedGroceries={checkedGroceries}
+            onToggleGrocery={handleToggleGrocery}
+            checkedHabits={checkedHabits}
+            onToggleHabit={handleToggleHabit}
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'yoga' && !selectedYogaPose ? (
+          <Yoga
+            completedPosesToday={completedPosesToday}
+            onSelectPose={(pose) => {
+              setSelectedYogaPose(pose);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'yoga' && selectedYogaPose ? (
+          <YogaDetails
+            key={selectedYogaPose.id}
+            pose={selectedYogaPose}
+            isCompletedToday={completedPosesToday.includes(selectedYogaPose.id)}
+            onBack={() => setSelectedYogaPose(null)}
+            onMarkCompleted={handleMarkYogaCompleted}
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'activity' ? (
+          <Activity
+            profile={profile}
+            todayKey={todayKey}
+            todayStepsEntries={todayStepsEntries}
+            todayWaterEntries={todayWaterEntries}
+            todayYogaSessions={todayYogaSessions}
+            allStepsByDay={stepsByDay}
+            allWaterByDay={waterByDay}
+            allYogaByDay={yogaByDay}
+            completedMeals={completedMeals}
+            reminders={reminders}
+            onAddSteps={handleAddSteps}
+            onRemoveStepEntry={handleRemoveStepEntry}
+            onAddWater={handleAddWater}
+            onRemoveWaterEntry={handleRemoveWaterEntry}
+            onResetWaterToday={handleResetWaterToday}
+            onToggleWaterReminder={() =>
+              handleUpdateReminder('water', { enabled: !reminders?.water?.enabled })
+            }
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'profile' ? (
+          <Profile
+            profile={profile}
+            onUpdateProfile={handleUpdateProfile}
+            theme={theme}
+            onChangeTheme={setTheme}
+            reminders={reminders}
+            onUpdateReminder={handleUpdateReminder}
+            onTestReminder={() =>
+              sendWellnessNotification(
+                'GlowWithMe Reminder',
+                'Take a sip of water and check in with your breath.',
+                setToast
+              )
+            }
+            onLocalLogout={() => setIsLoggedIn(false)}
+            onResetAllData={handleResetAllData}
+          />
+        ) : null}
+      </main>
+
+      {isLoggedIn ? (
+        <BottomNavigation activeTab={activeTab} onNavigate={handleNavigate} />
+      ) : null}
+    </div>
+  );
+}

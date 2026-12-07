@@ -1,0 +1,892 @@
+{
+  "dietary_information": "This 30-day meal plan focuses on whole foods, balanced fiber, lean proteins, healthy fats, and gentle low-glycemic carbohydrates to support steady daily energy.",
+  "disclaimer": "General wellness and nutrition guidance only. This meal plan is not medical advice and does not diagnose, treat, or cure PCOS. Consult a qualified healthcare provider or registered dietitian for personalized dietary needs.",
+  "daily_nutrition_habits": [
+    "Drink 2+ liters of water throughout the day",
+    "Eat mindfully without rushing meals",
+    "Include colorful non-starchy vegetables at lunch and dinner",
+    "Finish dinner at least 2 hours before bedtime"
+  ],
+  "grocery_list": [
+    "Rolled oats & chia seeds",
+    "Quinoa, brown rice & millets (bajra, jowar, foxtail)",
+    "Split moong dal, chickpeas & kidney beans",
+    "Fresh spinach, broccoli, okra, zucchini & bottle gourd",
+    "Berries, apples, pears & lemons",
+    "Almonds, walnuts, pumpkin seeds & flaxseed",
+    "Unsweetened Greek yogurt / curd & tofu or paneer",
+    "Olive oil, Ceylon cinnamon, turmeric & spearmint tea"
+  ],
+  "days": [
+    {
+      "day": 1,
+      "title": "Day 1 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Oats Chia Berry Bowl",
+        "description": "Rolled oats soaked with chia seeds, almond milk, cinnamon, and mixed berries.",
+        "portion": "1 medium bowl (300g)"
+      },
+      "lunch": {
+        "name": "Multigrain Roti, Palak & Rajma",
+        "description": "Two multigrain rotis with spinach-kidney bean curry and sliced onion-tomato salad.",
+        "portion": "2 rotis + 1 bowl curry"
+      },
+      "evening_snack": {
+        "name": "Cinnamon Chia Pudding",
+        "description": "Light coconut-almond milk chia pudding topped with a pinch of Ceylon cinnamon.",
+        "portion": "1 small jar (160g)"
+      },
+      "dinner": {
+        "name": "Spinach Dal & Steamed Broccoli",
+        "description": "Comforting yellow moong dal simmered with fresh spinach and ginger.",
+        "portion": "1 bowl (300g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 2,
+      "title": "Day 2 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Moong Dal Chilla with Mint Chutney",
+        "description": "Savory protein-rich green gram crepes with grated bottle gourd and fresh mint.",
+        "portion": "2 medium chillas"
+      },
+      "lunch": {
+        "name": "Hearty Red Lentil & Broccoli Stew",
+        "description": "Warm red lentil stew with steamed broccoli, sweet potato, and turmeric.",
+        "portion": "1 plate (320g)"
+      },
+      "evening_snack": {
+        "name": "Spiced Buttermilk & Roasted Chana",
+        "description": "Cumin buttermilk with a small portion of dry-roasted chickpeas.",
+        "portion": "1 glass + 30g chana"
+      },
+      "dinner": {
+        "name": "Mushroom & Pea Millet Risotto",
+        "description": "Creamy barnyard millet cooked slowly with mushrooms, green peas, and thyme.",
+        "portion": "1 bowl (290g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 3,
+      "title": "Day 3 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Greek Yogurt & Flaxseed Parfait",
+        "description": "Unsweetened Greek yogurt layered with ground flaxseed, walnuts, and sliced kiwi.",
+        "portion": "1 bowl (220g)"
+      },
+      "lunch": {
+        "name": "Bajra Khichdi with Curd",
+        "description": "Pearl millet and split moong khichdi cooked with cumin and ginger, paired with plain curd.",
+        "portion": "1 bowl + 1 cup curd"
+      },
+      "evening_snack": {
+        "name": "Steamed Edamame with Sea Salt",
+        "description": "Steamed young soybeans lightly seasoned with flaky sea salt and chili flakes.",
+        "portion": "1 cup pods"
+      },
+      "dinner": {
+        "name": "Warm Beetroot, Carrot & Ginger Soup",
+        "description": "Velvety blended root vegetable soup topped with toasted sunflower seeds.",
+        "portion": "1 large bowl (340ml)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 4,
+      "title": "Day 4 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Vegetable Poha with Peanuts",
+        "description": "Flattened rice cooked with peas, carrots, curry leaves, turmeric, and roasted peanuts.",
+        "portion": "1 plate (250g)"
+      },
+      "lunch": {
+        "name": "Mediterranean Hummus & Veggie Wrap",
+        "description": "Whole-wheat wrap filled with homemade hummus, roasted zucchini, lettuce, and feta.",
+        "portion": "1 large wrap"
+      },
+      "evening_snack": {
+        "name": "Pear & Cinnamon Ricotta",
+        "description": "Sliced pear paired with a spoonful of light ricotta and toasted pecans.",
+        "portion": "1 pear + 2 tbsp"
+      },
+      "dinner": {
+        "name": "Clear Vegetable & Tofu Soup with Quinoa",
+        "description": "Warming ginger-garlic broth with carrots, zucchini, tofu cubes, and a side of quinoa.",
+        "portion": "1 large bowl (350ml)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 5,
+      "title": "Day 5 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Spinach & Mushroom Tofu Scramble",
+        "description": "Spiced tofu scramble or two-egg omelette with sautéed spinach and whole-grain toast.",
+        "portion": "1 serving + 1 toast"
+      },
+      "lunch": {
+        "name": "Jowar Bhakri, Baingan Bharta & Dal",
+        "description": "Sorghum flatbread served with smoky roasted eggplant mash and green moong dal.",
+        "portion": "2 bhakris + 1 bowl"
+      },
+      "evening_snack": {
+        "name": "Chamomile Tea & Soaked Almonds",
+        "description": "Soothing unsweetened herbal tea with soaked and peeled almonds.",
+        "portion": "1 cup + 8 almonds"
+      },
+      "dinner": {
+        "name": "Stir-Fried Greens & Moong Dal Cheela",
+        "description": "Light savory lentil crepes paired with garlic-sautéed spinach and mushrooms.",
+        "portion": "2 cheelas + 1 cup greens"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 6,
+      "title": "Day 6 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Ragi Banana & Almond Smoothie",
+        "description": "Finger millet porridge-smoothie blended with almond butter and cardamom.",
+        "portion": "1 tall glass (320ml)"
+      },
+      "lunch": {
+        "name": "Tempeh & Bok Choy Stir-Fry",
+        "description": "Stir-fried lean tempeh with bok choy, snap peas, sesame oil, and cauliflower rice.",
+        "portion": "1 bowl (330g)"
+      },
+      "evening_snack": {
+        "name": "Roasted Makhana & Spearmint Tea",
+        "description": "Fox nuts lightly roasted in ghee with black pepper, paired with warm spearmint tea.",
+        "portion": "1 cup makhana + 1 cup tea"
+      },
+      "dinner": {
+        "name": "Roasted Cauliflower & Lentil Bowl",
+        "description": "Turmeric-roasted cauliflower florets over warm lentils with lemon-herb drizzle.",
+        "portion": "1 bowl (310g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 7,
+      "title": "Day 7 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Besan Vegetable Toast",
+        "description": "Chickpea flour batter-coated whole wheat toast with bell peppers and coriander.",
+        "portion": "2 slices"
+      },
+      "lunch": {
+        "name": "Curd Brown Rice with Pomegranate",
+        "description": "Cooling probiotic brown rice and yogurt tempered with curry leaves and steamed sprouts.",
+        "portion": "1 bowl (300g)"
+      },
+      "evening_snack": {
+        "name": "Apple Slices with Almond Butter",
+        "description": "Crisp green apple slices served with unsweetened natural almond butter.",
+        "portion": "1 medium apple + 1 tbsp"
+      },
+      "dinner": {
+        "name": "Grilled Paneer Tikka & Bell Peppers",
+        "description": "Lightly spiced grilled paneer with bell peppers, onions, and mint yogurt dip.",
+        "portion": "1 plate (280g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 8,
+      "title": "Day 8 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Quinoa Upma with Cashews",
+        "description": "Fluffy quinoa tempered with mustard seeds, green beans, carrots, and lemon.",
+        "portion": "1 bowl (240g)"
+      },
+      "lunch": {
+        "name": "Quinoa & Chickpea Buddha Bowl",
+        "description": "Tri-color quinoa, roasted chickpeas, cucumber, cherry tomatoes, and tahini-lemon dressing.",
+        "portion": "1 large bowl (350g)"
+      },
+      "evening_snack": {
+        "name": "Hummus with Carrot & Cucumber Sticks",
+        "description": "Creamy chickpea hummus paired with crunchy raw vegetable crudités.",
+        "portion": "3 tbsp hummus + 1 cup veggies"
+      },
+      "dinner": {
+        "name": "Zucchini Noodles with Basil Pesto",
+        "description": "Spiralized zucchini tossed in walnut-basil pesto with cherry tomatoes and chickpeas.",
+        "portion": "1 bowl (300g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 9,
+      "title": "Day 9 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Avocado & Pumpkin Seed Toast",
+        "description": "Multigrain toast topped with mashed avocado, lemon, and toasted pumpkin seeds.",
+        "portion": "2 slices"
+      },
+      "lunch": {
+        "name": "Brown Rice, Dal Tadka & Bhindi",
+        "description": "Steamed brown rice with yellow lentil dal, stir-fried okra, and cucumber salad.",
+        "portion": "1 balanced thali"
+      },
+      "evening_snack": {
+        "name": "Walnuts & Pumpkin Seeds Mix",
+        "description": "Raw omega-rich walnuts and zinc-rich pumpkin seeds.",
+        "portion": "30g mixed"
+      },
+      "dinner": {
+        "name": "Bottle Gourd (Lauki) Curry & 1 Roti",
+        "description": "Lightly spiced hydrating lauki stew served with one whole-wheat chapati.",
+        "portion": "1 bowl + 1 roti"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 10,
+      "title": "Day 10 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Rava Oat Idli with Coconut Chutney",
+        "description": "Steamed semolina-oat cakes served with light coconut and coriander chutney.",
+        "portion": "3 medium idlis"
+      },
+      "lunch": {
+        "name": "Grilled Paneer & Millet Salad",
+        "description": "Herbed paneer or tofu over foxtail millet, arugula, bell peppers, and olive oil.",
+        "portion": "1 bowl (340g)"
+      },
+      "evening_snack": {
+        "name": "Sprouted Moong Chaat",
+        "description": "Steamed green moong sprouts tossed with lemon juice, tomato, and chaat masala.",
+        "portion": "1 small bowl (150g)"
+      },
+      "dinner": {
+        "name": "Baked Sweet Potato & Black Bean Salad",
+        "description": "Warm roasted sweet potato cubes with black beans, cilantro, lime, and avocado.",
+        "portion": "1 bowl (320g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 11,
+      "title": "Day 11 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Oats Chia Berry Bowl",
+        "description": "Rolled oats soaked with chia seeds, almond milk, cinnamon, and mixed berries.",
+        "portion": "1 medium bowl (300g)"
+      },
+      "lunch": {
+        "name": "Multigrain Roti, Palak & Rajma",
+        "description": "Two multigrain rotis with spinach-kidney bean curry and sliced onion-tomato salad.",
+        "portion": "2 rotis + 1 bowl curry"
+      },
+      "evening_snack": {
+        "name": "Cinnamon Chia Pudding",
+        "description": "Light coconut-almond milk chia pudding topped with a pinch of Ceylon cinnamon.",
+        "portion": "1 small jar (160g)"
+      },
+      "dinner": {
+        "name": "Spinach Dal & Steamed Broccoli",
+        "description": "Comforting yellow moong dal simmered with fresh spinach and ginger.",
+        "portion": "1 bowl (300g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 12,
+      "title": "Day 12 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Moong Dal Chilla with Mint Chutney",
+        "description": "Savory protein-rich green gram crepes with grated bottle gourd and fresh mint.",
+        "portion": "2 medium chillas"
+      },
+      "lunch": {
+        "name": "Hearty Red Lentil & Broccoli Stew",
+        "description": "Warm red lentil stew with steamed broccoli, sweet potato, and turmeric.",
+        "portion": "1 plate (320g)"
+      },
+      "evening_snack": {
+        "name": "Spiced Buttermilk & Roasted Chana",
+        "description": "Cumin buttermilk with a small portion of dry-roasted chickpeas.",
+        "portion": "1 glass + 30g chana"
+      },
+      "dinner": {
+        "name": "Mushroom & Pea Millet Risotto",
+        "description": "Creamy barnyard millet cooked slowly with mushrooms, green peas, and thyme.",
+        "portion": "1 bowl (290g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 13,
+      "title": "Day 13 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Greek Yogurt & Flaxseed Parfait",
+        "description": "Unsweetened Greek yogurt layered with ground flaxseed, walnuts, and sliced kiwi.",
+        "portion": "1 bowl (220g)"
+      },
+      "lunch": {
+        "name": "Bajra Khichdi with Curd",
+        "description": "Pearl millet and split moong khichdi cooked with cumin and ginger, paired with plain curd.",
+        "portion": "1 bowl + 1 cup curd"
+      },
+      "evening_snack": {
+        "name": "Steamed Edamame with Sea Salt",
+        "description": "Steamed young soybeans lightly seasoned with flaky sea salt and chili flakes.",
+        "portion": "1 cup pods"
+      },
+      "dinner": {
+        "name": "Warm Beetroot, Carrot & Ginger Soup",
+        "description": "Velvety blended root vegetable soup topped with toasted sunflower seeds.",
+        "portion": "1 large bowl (340ml)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 14,
+      "title": "Day 14 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Vegetable Poha with Peanuts",
+        "description": "Flattened rice cooked with peas, carrots, curry leaves, turmeric, and roasted peanuts.",
+        "portion": "1 plate (250g)"
+      },
+      "lunch": {
+        "name": "Mediterranean Hummus & Veggie Wrap",
+        "description": "Whole-wheat wrap filled with homemade hummus, roasted zucchini, lettuce, and feta.",
+        "portion": "1 large wrap"
+      },
+      "evening_snack": {
+        "name": "Pear & Cinnamon Ricotta",
+        "description": "Sliced pear paired with a spoonful of light ricotta and toasted pecans.",
+        "portion": "1 pear + 2 tbsp"
+      },
+      "dinner": {
+        "name": "Clear Vegetable & Tofu Soup with Quinoa",
+        "description": "Warming ginger-garlic broth with carrots, zucchini, tofu cubes, and a side of quinoa.",
+        "portion": "1 large bowl (350ml)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 15,
+      "title": "Day 15 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Spinach & Mushroom Tofu Scramble",
+        "description": "Spiced tofu scramble or two-egg omelette with sautéed spinach and whole-grain toast.",
+        "portion": "1 serving + 1 toast"
+      },
+      "lunch": {
+        "name": "Jowar Bhakri, Baingan Bharta & Dal",
+        "description": "Sorghum flatbread served with smoky roasted eggplant mash and green moong dal.",
+        "portion": "2 bhakris + 1 bowl"
+      },
+      "evening_snack": {
+        "name": "Chamomile Tea & Soaked Almonds",
+        "description": "Soothing unsweetened herbal tea with soaked and peeled almonds.",
+        "portion": "1 cup + 8 almonds"
+      },
+      "dinner": {
+        "name": "Stir-Fried Greens & Moong Dal Cheela",
+        "description": "Light savory lentil crepes paired with garlic-sautéed spinach and mushrooms.",
+        "portion": "2 cheelas + 1 cup greens"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 16,
+      "title": "Day 16 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Ragi Banana & Almond Smoothie",
+        "description": "Finger millet porridge-smoothie blended with almond butter and cardamom.",
+        "portion": "1 tall glass (320ml)"
+      },
+      "lunch": {
+        "name": "Tempeh & Bok Choy Stir-Fry",
+        "description": "Stir-fried lean tempeh with bok choy, snap peas, sesame oil, and cauliflower rice.",
+        "portion": "1 bowl (330g)"
+      },
+      "evening_snack": {
+        "name": "Roasted Makhana & Spearmint Tea",
+        "description": "Fox nuts lightly roasted in ghee with black pepper, paired with warm spearmint tea.",
+        "portion": "1 cup makhana + 1 cup tea"
+      },
+      "dinner": {
+        "name": "Roasted Cauliflower & Lentil Bowl",
+        "description": "Turmeric-roasted cauliflower florets over warm lentils with lemon-herb drizzle.",
+        "portion": "1 bowl (310g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 17,
+      "title": "Day 17 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Besan Vegetable Toast",
+        "description": "Chickpea flour batter-coated whole wheat toast with bell peppers and coriander.",
+        "portion": "2 slices"
+      },
+      "lunch": {
+        "name": "Curd Brown Rice with Pomegranate",
+        "description": "Cooling probiotic brown rice and yogurt tempered with curry leaves and steamed sprouts.",
+        "portion": "1 bowl (300g)"
+      },
+      "evening_snack": {
+        "name": "Apple Slices with Almond Butter",
+        "description": "Crisp green apple slices served with unsweetened natural almond butter.",
+        "portion": "1 medium apple + 1 tbsp"
+      },
+      "dinner": {
+        "name": "Grilled Paneer Tikka & Bell Peppers",
+        "description": "Lightly spiced grilled paneer with bell peppers, onions, and mint yogurt dip.",
+        "portion": "1 plate (280g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 18,
+      "title": "Day 18 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Quinoa Upma with Cashews",
+        "description": "Fluffy quinoa tempered with mustard seeds, green beans, carrots, and lemon.",
+        "portion": "1 bowl (240g)"
+      },
+      "lunch": {
+        "name": "Quinoa & Chickpea Buddha Bowl",
+        "description": "Tri-color quinoa, roasted chickpeas, cucumber, cherry tomatoes, and tahini-lemon dressing.",
+        "portion": "1 large bowl (350g)"
+      },
+      "evening_snack": {
+        "name": "Hummus with Carrot & Cucumber Sticks",
+        "description": "Creamy chickpea hummus paired with crunchy raw vegetable crudités.",
+        "portion": "3 tbsp hummus + 1 cup veggies"
+      },
+      "dinner": {
+        "name": "Zucchini Noodles with Basil Pesto",
+        "description": "Spiralized zucchini tossed in walnut-basil pesto with cherry tomatoes and chickpeas.",
+        "portion": "1 bowl (300g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 19,
+      "title": "Day 19 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Avocado & Pumpkin Seed Toast",
+        "description": "Multigrain toast topped with mashed avocado, lemon, and toasted pumpkin seeds.",
+        "portion": "2 slices"
+      },
+      "lunch": {
+        "name": "Brown Rice, Dal Tadka & Bhindi",
+        "description": "Steamed brown rice with yellow lentil dal, stir-fried okra, and cucumber salad.",
+        "portion": "1 balanced thali"
+      },
+      "evening_snack": {
+        "name": "Walnuts & Pumpkin Seeds Mix",
+        "description": "Raw omega-rich walnuts and zinc-rich pumpkin seeds.",
+        "portion": "30g mixed"
+      },
+      "dinner": {
+        "name": "Bottle Gourd (Lauki) Curry & 1 Roti",
+        "description": "Lightly spiced hydrating lauki stew served with one whole-wheat chapati.",
+        "portion": "1 bowl + 1 roti"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 20,
+      "title": "Day 20 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Rava Oat Idli with Coconut Chutney",
+        "description": "Steamed semolina-oat cakes served with light coconut and coriander chutney.",
+        "portion": "3 medium idlis"
+      },
+      "lunch": {
+        "name": "Grilled Paneer & Millet Salad",
+        "description": "Herbed paneer or tofu over foxtail millet, arugula, bell peppers, and olive oil.",
+        "portion": "1 bowl (340g)"
+      },
+      "evening_snack": {
+        "name": "Sprouted Moong Chaat",
+        "description": "Steamed green moong sprouts tossed with lemon juice, tomato, and chaat masala.",
+        "portion": "1 small bowl (150g)"
+      },
+      "dinner": {
+        "name": "Baked Sweet Potato & Black Bean Salad",
+        "description": "Warm roasted sweet potato cubes with black beans, cilantro, lime, and avocado.",
+        "portion": "1 bowl (320g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 21,
+      "title": "Day 21 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Oats Chia Berry Bowl",
+        "description": "Rolled oats soaked with chia seeds, almond milk, cinnamon, and mixed berries.",
+        "portion": "1 medium bowl (300g)"
+      },
+      "lunch": {
+        "name": "Multigrain Roti, Palak & Rajma",
+        "description": "Two multigrain rotis with spinach-kidney bean curry and sliced onion-tomato salad.",
+        "portion": "2 rotis + 1 bowl curry"
+      },
+      "evening_snack": {
+        "name": "Cinnamon Chia Pudding",
+        "description": "Light coconut-almond milk chia pudding topped with a pinch of Ceylon cinnamon.",
+        "portion": "1 small jar (160g)"
+      },
+      "dinner": {
+        "name": "Spinach Dal & Steamed Broccoli",
+        "description": "Comforting yellow moong dal simmered with fresh spinach and ginger.",
+        "portion": "1 bowl (300g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 22,
+      "title": "Day 22 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Moong Dal Chilla with Mint Chutney",
+        "description": "Savory protein-rich green gram crepes with grated bottle gourd and fresh mint.",
+        "portion": "2 medium chillas"
+      },
+      "lunch": {
+        "name": "Hearty Red Lentil & Broccoli Stew",
+        "description": "Warm red lentil stew with steamed broccoli, sweet potato, and turmeric.",
+        "portion": "1 plate (320g)"
+      },
+      "evening_snack": {
+        "name": "Spiced Buttermilk & Roasted Chana",
+        "description": "Cumin buttermilk with a small portion of dry-roasted chickpeas.",
+        "portion": "1 glass + 30g chana"
+      },
+      "dinner": {
+        "name": "Mushroom & Pea Millet Risotto",
+        "description": "Creamy barnyard millet cooked slowly with mushrooms, green peas, and thyme.",
+        "portion": "1 bowl (290g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 23,
+      "title": "Day 23 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Greek Yogurt & Flaxseed Parfait",
+        "description": "Unsweetened Greek yogurt layered with ground flaxseed, walnuts, and sliced kiwi.",
+        "portion": "1 bowl (220g)"
+      },
+      "lunch": {
+        "name": "Bajra Khichdi with Curd",
+        "description": "Pearl millet and split moong khichdi cooked with cumin and ginger, paired with plain curd.",
+        "portion": "1 bowl + 1 cup curd"
+      },
+      "evening_snack": {
+        "name": "Steamed Edamame with Sea Salt",
+        "description": "Steamed young soybeans lightly seasoned with flaky sea salt and chili flakes.",
+        "portion": "1 cup pods"
+      },
+      "dinner": {
+        "name": "Warm Beetroot, Carrot & Ginger Soup",
+        "description": "Velvety blended root vegetable soup topped with toasted sunflower seeds.",
+        "portion": "1 large bowl (340ml)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 24,
+      "title": "Day 24 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Vegetable Poha with Peanuts",
+        "description": "Flattened rice cooked with peas, carrots, curry leaves, turmeric, and roasted peanuts.",
+        "portion": "1 plate (250g)"
+      },
+      "lunch": {
+        "name": "Mediterranean Hummus & Veggie Wrap",
+        "description": "Whole-wheat wrap filled with homemade hummus, roasted zucchini, lettuce, and feta.",
+        "portion": "1 large wrap"
+      },
+      "evening_snack": {
+        "name": "Pear & Cinnamon Ricotta",
+        "description": "Sliced pear paired with a spoonful of light ricotta and toasted pecans.",
+        "portion": "1 pear + 2 tbsp"
+      },
+      "dinner": {
+        "name": "Clear Vegetable & Tofu Soup with Quinoa",
+        "description": "Warming ginger-garlic broth with carrots, zucchini, tofu cubes, and a side of quinoa.",
+        "portion": "1 large bowl (350ml)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 25,
+      "title": "Day 25 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Spinach & Mushroom Tofu Scramble",
+        "description": "Spiced tofu scramble or two-egg omelette with sautéed spinach and whole-grain toast.",
+        "portion": "1 serving + 1 toast"
+      },
+      "lunch": {
+        "name": "Jowar Bhakri, Baingan Bharta & Dal",
+        "description": "Sorghum flatbread served with smoky roasted eggplant mash and green moong dal.",
+        "portion": "2 bhakris + 1 bowl"
+      },
+      "evening_snack": {
+        "name": "Chamomile Tea & Soaked Almonds",
+        "description": "Soothing unsweetened herbal tea with soaked and peeled almonds.",
+        "portion": "1 cup + 8 almonds"
+      },
+      "dinner": {
+        "name": "Stir-Fried Greens & Moong Dal Cheela",
+        "description": "Light savory lentil crepes paired with garlic-sautéed spinach and mushrooms.",
+        "portion": "2 cheelas + 1 cup greens"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 26,
+      "title": "Day 26 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Ragi Banana & Almond Smoothie",
+        "description": "Finger millet porridge-smoothie blended with almond butter and cardamom.",
+        "portion": "1 tall glass (320ml)"
+      },
+      "lunch": {
+        "name": "Tempeh & Bok Choy Stir-Fry",
+        "description": "Stir-fried lean tempeh with bok choy, snap peas, sesame oil, and cauliflower rice.",
+        "portion": "1 bowl (330g)"
+      },
+      "evening_snack": {
+        "name": "Roasted Makhana & Spearmint Tea",
+        "description": "Fox nuts lightly roasted in ghee with black pepper, paired with warm spearmint tea.",
+        "portion": "1 cup makhana + 1 cup tea"
+      },
+      "dinner": {
+        "name": "Roasted Cauliflower & Lentil Bowl",
+        "description": "Turmeric-roasted cauliflower florets over warm lentils with lemon-herb drizzle.",
+        "portion": "1 bowl (310g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 27,
+      "title": "Day 27 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Besan Vegetable Toast",
+        "description": "Chickpea flour batter-coated whole wheat toast with bell peppers and coriander.",
+        "portion": "2 slices"
+      },
+      "lunch": {
+        "name": "Curd Brown Rice with Pomegranate",
+        "description": "Cooling probiotic brown rice and yogurt tempered with curry leaves and steamed sprouts.",
+        "portion": "1 bowl (300g)"
+      },
+      "evening_snack": {
+        "name": "Apple Slices with Almond Butter",
+        "description": "Crisp green apple slices served with unsweetened natural almond butter.",
+        "portion": "1 medium apple + 1 tbsp"
+      },
+      "dinner": {
+        "name": "Grilled Paneer Tikka & Bell Peppers",
+        "description": "Lightly spiced grilled paneer with bell peppers, onions, and mint yogurt dip.",
+        "portion": "1 plate (280g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 28,
+      "title": "Day 28 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Quinoa Upma with Cashews",
+        "description": "Fluffy quinoa tempered with mustard seeds, green beans, carrots, and lemon.",
+        "portion": "1 bowl (240g)"
+      },
+      "lunch": {
+        "name": "Quinoa & Chickpea Buddha Bowl",
+        "description": "Tri-color quinoa, roasted chickpeas, cucumber, cherry tomatoes, and tahini-lemon dressing.",
+        "portion": "1 large bowl (350g)"
+      },
+      "evening_snack": {
+        "name": "Hummus with Carrot & Cucumber Sticks",
+        "description": "Creamy chickpea hummus paired with crunchy raw vegetable crudités.",
+        "portion": "3 tbsp hummus + 1 cup veggies"
+      },
+      "dinner": {
+        "name": "Zucchini Noodles with Basil Pesto",
+        "description": "Spiralized zucchini tossed in walnut-basil pesto with cherry tomatoes and chickpeas.",
+        "portion": "1 bowl (300g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 29,
+      "title": "Day 29 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Avocado & Pumpkin Seed Toast",
+        "description": "Multigrain toast topped with mashed avocado, lemon, and toasted pumpkin seeds.",
+        "portion": "2 slices"
+      },
+      "lunch": {
+        "name": "Brown Rice, Dal Tadka & Bhindi",
+        "description": "Steamed brown rice with yellow lentil dal, stir-fried okra, and cucumber salad.",
+        "portion": "1 balanced thali"
+      },
+      "evening_snack": {
+        "name": "Walnuts & Pumpkin Seeds Mix",
+        "description": "Raw omega-rich walnuts and zinc-rich pumpkin seeds.",
+        "portion": "30g mixed"
+      },
+      "dinner": {
+        "name": "Bottle Gourd (Lauki) Curry & 1 Roti",
+        "description": "Lightly spiced hydrating lauki stew served with one whole-wheat chapati.",
+        "portion": "1 bowl + 1 roti"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    },
+    {
+      "day": 30,
+      "title": "Day 30 — Balanced Low-GI Rhythm",
+      "breakfast": {
+        "name": "Rava Oat Idli with Coconut Chutney",
+        "description": "Steamed semolina-oat cakes served with light coconut and coriander chutney.",
+        "portion": "3 medium idlis"
+      },
+      "lunch": {
+        "name": "Grilled Paneer & Millet Salad",
+        "description": "Herbed paneer or tofu over foxtail millet, arugula, bell peppers, and olive oil.",
+        "portion": "1 bowl (340g)"
+      },
+      "evening_snack": {
+        "name": "Sprouted Moong Chaat",
+        "description": "Steamed green moong sprouts tossed with lemon juice, tomato, and chaat masala.",
+        "portion": "1 small bowl (150g)"
+      },
+      "dinner": {
+        "name": "Baked Sweet Potato & Black Bean Salad",
+        "description": "Warm roasted sweet potato cubes with black beans, cilantro, lime, and avocado.",
+        "portion": "1 bowl (320g)"
+      },
+      "habits": [
+        "Include fiber and protein in your first meal",
+        "Pair carbohydrates with healthy fats",
+        "Enjoy warm herbal or spearmint tea"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+.yoga-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.app-shell.fullscreen-view .yoga-grid {
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+}
+
+.yoga-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-glass);
+  backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+  text-align: left;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+@media (hover: hover) {
+  .yoga-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-glass);
+  }
+}
+
+.yoga-card-thumb {
+  height: 92px;
+  border-radius: 15px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.yoga-card-video-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.92;
+}
+
+.yoga-filter-row {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.yoga-filter-row::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-chip {
+  flex: 0 0 auto;
+  padding: 7px 13px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: all 0.18s ease;
+}
+
+.filter-chip.active {
+  background: var(--primary);
+  color: #FFFFFF;
+  border-color: transparent;
+  box-shadow: var(--shadow-soft);
+}
+
+.video-player-shell {
+  position: relative;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-glass);
+}
+
+.video-element {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 68vh;
+  display: block;
+  object-fit: contain;
+  background: #1B1514;
+}
+
+.video-player-shell.expanded .video-element {
+  aspect-ratio: 16 / 9;
+  max-height: 76vh;
+}
+
+.video-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.video-fallback {
+  aspect-ratio: 16 / 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 18px;
+  gap: 8px;
+  background: var(--gradient-primary);
+  color: var(--text-primary);
+}
+
+.step-card {
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-glass);
+  backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.step-progress-dots {
+  display: flex;
+  gap: 5px;
+  margin: 12px 0 14px;
+}
+
+.step-progress-seg {
+  flex: 1;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-tertiary);
+  transition: background 0.24s ease;
+}
+
+.step-progress-seg.done {
+  background: linear-gradient(90deg, var(--primary), var(--champagne));
+}
