@@ -25,7 +25,7 @@ export default function Meals({
         <div className="glass-card stack-md">
           <div className="row-center">
             <AlertCircle size={20} color="var(--primary)" />
-            <h1 className="section-title">30-Day PCOS Meal Planner</h1>
+            <h1 className="section-title">30-Day Meal Planner</h1>
           </div>
           <p className="subtitle">
             {mealPlanError || 'Loading stored meal plan from data/meal_plan_30day.json...'}
@@ -59,7 +59,7 @@ export default function Meals({
           <div>
             <span className="pill-badge">30-Day Planner</span>
             <h1 className="display-title" style={{ marginTop: 6 }}>
-              PCOS Meal Plan
+              Meal Plan
             </h1>
           </div>
           <CircularProgress
