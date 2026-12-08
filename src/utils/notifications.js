@@ -18,14 +18,19 @@ export async function requestNotificationPermission() {
 
 /**
  * Triggers a native browser notification when permitted, and always invokes
- * the in-app fallback toast so reminders work reliably everywhere.
+ * the in-app fallback toast. When `sensitive` is true, OS/lock-screen
+ * notifications display neutral text so cycle/symptom details stay private.
  */
-export function sendWellnessNotification(title, body, onInAppFallback) {
+export function sendWellnessNotification(title, body, onInAppFallback, { sensitive = false } = {}) {
   if (isNotificationSupported() && window.Notification.permission === 'granted') {
     try {
-      new window.Notification(title, {
-        body,
-        tag: `lunaflow-${title}`,
+      const safeTitle = sensitive ? 'GlowWithMe Check-in' : title;
+      const safeBody = sensitive
+        ? 'Open the app for your scheduled daily wellness check-in.'
+        : body;
+      new window.Notification(safeTitle, {
+        body: safeBody,
+        tag: `lunaflow-${safeTitle}`,
       });
     } catch {
       // Fallback handled below

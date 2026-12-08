@@ -1,36 +1,118 @@
-import { Home, Utensils, Sparkles, Activity, User, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Home,
+  CalendarHeart,
+  Stethoscope,
+  Smile,
+  MoonStar,
+  Utensils,
+  Sparkles,
+  Activity,
+  User,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from 'lucide-react';
 import { BrandLogoMark } from './WellnessIllustrations';
+import IOSModal from './IOSModal';
 
 const NAV_ITEMS = [
-  { id: 'home', label: 'Home', icon: Home },
+  { id: 'home', label: 'Dashboard', icon: Home },
+  { id: 'cycle', label: 'Cycle Calendar', icon: CalendarHeart },
+  { id: 'symptoms', label: 'Symptoms', icon: Stethoscope },
+  { id: 'mood', label: 'Mood', icon: Smile },
+  { id: 'sleep', label: 'Sleep', icon: MoonStar },
   { id: 'meals', label: 'Meals', icon: Utensils },
   { id: 'yoga', label: 'Yoga', icon: Sparkles },
   { id: 'activity', label: 'Activity', icon: Activity },
   { id: 'profile', label: 'Profile', icon: User },
 ];
 
+const MOBILE_PRIMARY_IDS = ['home', 'cycle', 'symptoms', 'meals'];
+
 export function IOSBottomNavigation({ activeTab, onNavigate }) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const primaryItems = NAV_ITEMS.filter((item) => MOBILE_PRIMARY_IDS.includes(item.id));
+  const secondaryItems = NAV_ITEMS.filter((item) => !MOBILE_PRIMARY_IDS.includes(item.id));
+  const isSecondaryActive = secondaryItems.some((item) => item.id === activeTab);
+
   return (
-    <div className="bottom-nav-wrap">
-      <nav className="bottom-nav" aria-label="Mobile bottom navigation">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`nav-item ${isActive ? 'active' : ''}`}
-              onClick={() => onNavigate(item.id)}
-              aria-current={isActive ? 'page' : undefined}
-            >
-              <Icon size={19} strokeWidth={isActive ? 2.3 : 1.9} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-    </div>
+    <>
+      <div className="bottom-nav-wrap">
+        <nav className="bottom-nav" aria-label="Mobile bottom navigation">
+          {primaryItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`nav-item ${isActive ? 'active' : ''}`}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onNavigate(item.id);
+                }}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                <Icon size={18} strokeWidth={isActive ? 2.3 : 1.9} />
+                <span>{item.id === 'cycle' ? 'Cycle' : item.id === 'home' ? 'Home' : item.label}</span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            className={`nav-item ${isSecondaryActive || drawerOpen ? 'active' : ''}`}
+            onClick={() => setDrawerOpen((prev) => !prev)}
+            aria-expanded={drawerOpen}
+            aria-label="Open more wellness sections"
+          >
+            <Menu size={18} />
+            <span>More</span>
+          </button>
+        </nav>
+      </div>
+
+      <IOSModal
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title="More Wellness Tools"
+      >
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, 1fr)',
+            gap: 10,
+          }}
+        >
+          {secondaryItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="history-item"
+                style={{
+                  justifyContent: 'flex-start',
+                  borderColor: isActive ? 'var(--primary)' : 'var(--border)',
+                  background: isActive ? 'var(--champagne-soft)' : 'var(--surface)',
+                  padding: '12px 14px',
+                }}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onNavigate(item.id);
+                }}
+              >
+                <Icon size={18} color={isActive ? 'var(--primary)' : 'var(--text-secondary)'} />
+                <span style={{ fontWeight: 600 }}>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </IOSModal>
+    </>
   );
 }
 
@@ -77,7 +159,7 @@ export function IOSSidebar({
         </button>
       </div>
 
-      <nav className="ios-sidebar-nav">
+      <nav className="ios-sidebar-nav" style={{ overflowY: 'auto' }}>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -90,7 +172,7 @@ export function IOSSidebar({
               aria-current={isActive ? 'page' : undefined}
               title={collapsed ? item.label : undefined}
             >
-              <Icon size={19} strokeWidth={isActive ? 2.3 : 1.9} />
+              <Icon size={18} strokeWidth={isActive ? 2.3 : 1.9} />
               {!collapsed ? <span>{item.label}</span> : null}
             </button>
           );

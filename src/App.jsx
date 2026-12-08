@@ -9,6 +9,10 @@ import YogaDetails from './pages/YogaDetails';
 import Activity from './pages/Activity';
 import Profile from './pages/Profile';
 import Login from './pages/Login';
+import CycleCalendar from './pages/CycleCalendar';
+import Symptoms from './pages/Symptoms';
+import Mood from './pages/Mood';
+import Sleep from './pages/Sleep';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { getTodayKey, getISTHourMinute } from './utils/dateKey';
 import { fetchMealPlanFromPublic } from './utils/mealPlanLoader';
@@ -28,6 +32,12 @@ import {
   sanitizeMealDay,
   sanitizeMealPlanOrNull,
   sanitizeCustomMealPlan,
+  sanitizeCycleLogs,
+  sanitizeCycleSettings,
+  sanitizeSymptomsByDay,
+  sanitizeCustomSymptoms,
+  sanitizeMoodsByDay,
+  sanitizeSleepLogs,
 } from './utils/sanitize';
 
 const sanitizeStepsByDay = sanitizeEntriesByDay('steps', 100000, { sources: ['manual', 'device'] });
@@ -48,6 +58,10 @@ const DEFAULT_REMINDERS = {
   steps: { label: 'Daily Steps Check-In', time: '16:30', enabled: true },
   yoga: { label: 'Yoga Practice', time: '18:00', enabled: true },
   meals: { label: 'Nourishing Meal Reminder', time: '13:00', enabled: false },
+  period: { label: 'Cycle Check-In', time: '09:00', enabled: false },
+  symptoms: { label: 'Daily Symptom Check-In', time: '20:00', enabled: false },
+  mood: { label: 'Daily Mood Check-In', time: '20:30', enabled: false },
+  sleep: { label: 'Sleep Log Morning Check-In', time: '07:30', enabled: false },
   bedtime: { label: 'Bedtime Wind-Down', time: '22:00', enabled: false },
 };
 
@@ -71,6 +85,24 @@ export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useLocalStorage('lunaflow_logged_in', false, sanitizeBool(false));
   const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage('lunaflow_sidebar_collapsed', false, sanitizeBool(false));
   const [theme, setTheme] = useLocalStorage('lunaflow_theme_mode', 'system', sanitizeTheme);
+  const [cycleLogs, setCycleLogs] = useLocalStorage('lunaflow_cycle_logs', {}, sanitizeCycleLogs);
+  const [cycleSettings, setCycleSettings] = useLocalStorage(
+    'lunaflow_cycle_settings',
+    { predictionsEnabled: true },
+    sanitizeCycleSettings
+  );
+  const [symptomsByDay, setSymptomsByDay] = useLocalStorage(
+    'lunaflow_symptoms_by_day',
+    {},
+    sanitizeSymptomsByDay
+  );
+  const [customSymptoms, setCustomSymptoms] = useLocalStorage(
+    'lunaflow_custom_symptoms',
+    [],
+    sanitizeCustomSymptoms
+  );
+  const [moodsByDay, setMoodsByDay] = useLocalStorage('lunaflow_moods_by_day', {}, sanitizeMoodsByDay);
+  const [sleepLogs, setSleepLogs] = useLocalStorage('lunaflow_sleep_logs', [], sanitizeSleepLogs);
 
   const [mealPlan, setMealPlan] = useState(customMealPlan);
   const [mealPlanError, setMealPlanError] = useState('');
@@ -150,9 +182,12 @@ export default function App() {
   useEffect(() => {
     const checkReminders = () => {
       const { hhmm } = getISTHourMinute();
-      Object.entries(reminders || {}).forEach(([, cfg]) => {
+      Object.entries(reminders || {}).forEach(([key, cfg]) => {
         if (cfg?.enabled && cfg.time === hhmm) {
-          sendWellnessNotification('GlowWithMe Reminder', `Time for: ${cfg.label}`, setToast);
+          const isSensitive = key === 'period' || key === 'symptoms';
+          sendWellnessNotification('GlowWithMe Reminder', `Time for: ${cfg.label}`, setToast, {
+            sensitive: isSensitive,
+          });
         }
       });
     };
@@ -335,6 +370,56 @@ export default function App() {
     [setReminders]
   );
 
+  const handleSnoozeReminder = useCallback(
+    (key) => {
+      const { hour, minute } = getISTHourMinute(new Date(Date.now() + 15 * 60_000));
+      const nextTime = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+      setReminders((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], time: nextTime, enabled: true },
+      }));
+      setToast({
+        id: Date.now(),
+        title: 'Reminder Snoozed',
+        body: `Moved to ${nextTime} IST (+15 min).`,
+      });
+    },
+    [setReminders]
+  );
+
+  const handleExportData = useCallback(() => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      profile,
+      cycleLogs,
+      cycleSettings,
+      symptomsByDay,
+      moodsByDay,
+      sleepLogs,
+      stepsByDay,
+      waterByDay,
+      yogaByDay,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `glowwithme-wellness-${todayKey}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [
+    profile,
+    cycleLogs,
+    cycleSettings,
+    symptomsByDay,
+    moodsByDay,
+    sleepLogs,
+    stepsByDay,
+    waterByDay,
+    yogaByDay,
+    todayKey,
+  ]);
+
   const handleResetAllData = () => {
     // Remove every stored key (profile, logs, PIN...) rather than overwriting with defaults, then restart clean.
     clearAllAppData();
@@ -439,6 +524,11 @@ export default function App() {
             allWaterByDay={waterByDay}
             allStepsByDay={stepsByDay}
             allYogaByDay={yogaByDay}
+            cycleLogs={cycleLogs}
+            cycleSettings={cycleSettings}
+            symptomsByDay={symptomsByDay}
+            moodsByDay={moodsByDay}
+            sleepLogs={sleepLogs}
             onQuickAddWater={handleAddWater}
             onResetWaterToday={handleResetWaterToday}
             onToggleMeal={handleToggleMeal}
@@ -447,6 +537,104 @@ export default function App() {
               setActiveTab('yoga');
               setSelectedYogaPose(pose);
             }}
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'cycle' ? (
+          <CycleCalendar
+            todayKey={todayKey}
+            cycleLogs={cycleLogs}
+            cycleSettings={cycleSettings}
+            onSaveDayLog={(dateKey, entry) => {
+              setCycleLogs((prev) => ({ ...prev, [dateKey]: entry }));
+              setToast({ id: Date.now(), title: 'Cycle Updated', body: `Saved log for ${dateKey}.` });
+            }}
+            onDeleteDayLog={(dateKey) => {
+              setCycleLogs((prev) => {
+                const next = { ...prev };
+                delete next[dateKey];
+                return next;
+              });
+            }}
+            onTogglePredictions={(enabled) =>
+              setCycleSettings((prev) => ({ ...prev, predictionsEnabled: enabled }))
+            }
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'symptoms' ? (
+          <Symptoms
+            todayKey={todayKey}
+            symptomsByDay={symptomsByDay}
+            customSymptoms={customSymptoms}
+            onAddSymptom={(dateKey, entry) => {
+              setSymptomsByDay((prev) => ({
+                ...prev,
+                [dateKey]: [
+                  { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ...entry },
+                  ...(prev[dateKey] || []),
+                ],
+              }));
+            }}
+            onUpdateSymptom={(dateKey, id, patch) => {
+              setSymptomsByDay((prev) => ({
+                ...prev,
+                [dateKey]: (prev[dateKey] || []).map((item) =>
+                  item.id === id ? { ...item, ...patch } : item
+                ),
+              }));
+            }}
+            onDeleteSymptom={(dateKey, id) => {
+              setSymptomsByDay((prev) => ({
+                ...prev,
+                [dateKey]: (prev[dateKey] || []).filter((item) => item.id !== id),
+              }));
+            }}
+            onAddCustomSymptom={(sym) => {
+              setCustomSymptoms((prev) => [sym, ...prev]);
+            }}
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'mood' ? (
+          <Mood
+            todayKey={todayKey}
+            moodsByDay={moodsByDay}
+            onAddMood={(dateKey, entry) => {
+              setMoodsByDay((prev) => ({
+                ...prev,
+                [dateKey]: [
+                  { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ...entry },
+                  ...(prev[dateKey] || []),
+                ],
+              }));
+            }}
+            onDeleteMood={(dateKey, id) => {
+              setMoodsByDay((prev) => ({
+                ...prev,
+                [dateKey]: (prev[dateKey] || []).filter((item) => item.id !== id),
+              }));
+            }}
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'sleep' ? (
+          <Sleep
+            todayKey={todayKey}
+            sleepLogs={sleepLogs}
+            onAddSleepLog={(entry) => {
+              setSleepLogs((prev) => [
+                { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ...entry },
+                ...prev,
+              ]);
+            }}
+            onDeleteSleepLog={(id) => {
+              setSleepLogs((prev) => prev.filter((item) => item.id !== id));
+            }}
+            bedtimeReminderEnabled={Boolean(reminders?.bedtime?.enabled)}
+            onToggleBedtimeReminder={() =>
+              handleUpdateReminder('bedtime', { enabled: !reminders?.bedtime?.enabled })
+            }
           />
         ) : null}
 
@@ -517,6 +705,7 @@ export default function App() {
             onChangeTheme={setTheme}
             reminders={reminders}
             onUpdateReminder={handleUpdateReminder}
+            onSnoozeReminder={handleSnoozeReminder}
             onTestReminder={() =>
               sendWellnessNotification(
                 'GlowWithMe Reminder',
@@ -525,6 +714,7 @@ export default function App() {
               )
             }
             onLocalLogout={() => setIsLoggedIn(false)}
+            onExportData={handleExportData}
             onResetAllData={handleResetAllData}
             onAppLockChanged={setPinEnabled}
           />

@@ -147,3 +147,120 @@ export function sanitizeCustomMealPlan(v) {
   };
 }
 export const sanitizeMealPlanOrNull = (v) => (v === null ? null : sanitizeCustomMealPlan(v));
+
+// ---- cycle logs & settings ---------------------------------------------------------------------------------
+const FLOW_TYPES = ['none', 'light', 'medium', 'heavy'];
+
+export function sanitizeCycleLogs(v) {
+  if (!isPlainObject(v)) return {};
+  const out = {};
+  for (const [dateKey, raw] of Object.entries(v).slice(0, 1000)) {
+    if (!DATE_KEY.test(dateKey) || !isPlainObject(raw)) continue;
+    const flow = FLOW_TYPES.includes(raw.flow) ? raw.flow : 'none';
+    const isPeriodStart = bool(raw.isPeriodStart);
+    const isPeriodEnd = bool(raw.isPeriodEnd);
+    const spotting = bool(raw.spotting);
+    const notes = cleanText(raw.notes, 240, { multiline: true });
+    if (!isPeriodStart && !isPeriodEnd && flow === 'none' && !spotting && !notes) continue;
+    out[dateKey] = { isPeriodStart, isPeriodEnd, flow, spotting, notes };
+  }
+  return out;
+}
+
+export function sanitizeCycleSettings(v) {
+  const o = isPlainObject(v) ? v : {};
+  return {
+    predictionsEnabled: typeof o.predictionsEnabled === 'boolean' ? o.predictionsEnabled : true,
+  };
+}
+
+// ---- symptom tracker ---------------------------------------------------------------------------------------
+const SYMPTOM_CATS = ['Physical', 'Skin', 'Hair-related', 'Energy & Fatigue', 'Digestive', 'Other'];
+
+export function sanitizeSymptomsByDay(v) {
+  if (!isPlainObject(v)) return {};
+  const out = {};
+  for (const [day, list] of Object.entries(v).slice(0, 1000)) {
+    if (!DATE_KEY.test(day) || !Array.isArray(list)) continue;
+    const clean = [];
+    list.slice(0, 100).forEach((item, idx) => {
+      if (!isPlainObject(item)) return;
+      const name = cleanText(item.name, 60);
+      if (!name) return;
+      clean.push({
+        id: cleanText(item.id, 60) || `sym-${day}-${idx}`,
+        category: SYMPTOM_CATS.includes(item.category) ? item.category : 'Other',
+        name,
+        severity: clampInt(item.severity, 0, 5, 1),
+        time: HHMM.test(item.time) ? item.time : '12:00',
+        notes: cleanText(item.notes, 240, { multiline: true }),
+      });
+    });
+    if (clean.length > 0) out[day] = clean;
+  }
+  return out;
+}
+
+export function sanitizeCustomSymptoms(v) {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, 40)
+    .filter(isPlainObject)
+    .map((s) => ({
+      name: cleanText(s.name, 50),
+      category: SYMPTOM_CATS.includes(s.category) ? s.category : 'Other',
+    }))
+    .filter((s) => s.name);
+}
+
+// ---- mood tracker ------------------------------------------------------------------------------------------
+const MOOD_TYPES = ['Happy', 'Calm', 'Neutral', 'Anxious', 'Sad', 'Irritable', 'Stressed'];
+
+export function sanitizeMoodsByDay(v) {
+  if (!isPlainObject(v)) return {};
+  const out = {};
+  for (const [day, list] of Object.entries(v).slice(0, 1000)) {
+    if (!DATE_KEY.test(day) || !Array.isArray(list)) continue;
+    const clean = [];
+    list.slice(0, 100).forEach((item, idx) => {
+      if (!isPlainObject(item)) return;
+      const mood = MOOD_TYPES.includes(item.mood) ? item.mood : 'Neutral';
+      clean.push({
+        id: cleanText(item.id, 60) || `mood-${day}-${idx}`,
+        mood,
+        intensity: clampInt(item.intensity, 1, 5, 3),
+        stress: clampInt(item.stress, 1, 5, 2),
+        triggers: cleanText(item.triggers, 100),
+        notes: cleanText(item.notes, 240, { multiline: true }),
+        time: HHMM.test(item.time) ? item.time : '12:00',
+      });
+    });
+    if (clean.length > 0) out[day] = clean;
+  }
+  return out;
+}
+
+// ---- sleep tracker -----------------------------------------------------------------------------------------
+export function sanitizeSleepLogs(v) {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, 1000)
+    .filter(isPlainObject)
+    .map((item, idx) => {
+      if (!DATE_KEY.test(item.date)) return null;
+      const bedtime = HHMM.test(item.bedtime) ? item.bedtime : '22:30';
+      const wakeTime = HHMM.test(item.wakeTime) ? item.wakeTime : '06:30';
+      const durationMinutes = clampInt(item.durationMinutes, 0, 1440, 480);
+      return {
+        id: cleanText(item.id, 60) || `sleep-${item.date}-${idx}`,
+        date: item.date,
+        bedtime,
+        wakeTime,
+        durationMinutes,
+        quality: clampInt(item.quality, 1, 5, 3),
+        awakenings: clampInt(item.awakenings, 0, 20, 0),
+        notes: cleanText(item.notes, 240, { multiline: true }),
+      };
+    })
+    .filter(Boolean);
+}

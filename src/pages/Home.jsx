@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { CircularProgress } from '../components/ProgressCard';
 import { IOSProgressBar } from '../components/IOSPrimitives';
+import WellnessInsightsCard from '../components/WellnessInsightsCard';
 import {
   LotusMoonIllustration,
   WaterGlassIllustration,
@@ -42,6 +43,11 @@ export default function Home({
   allWaterByDay,
   allStepsByDay,
   allYogaByDay,
+  cycleLogs,
+  cycleSettings,
+  symptomsByDay,
+  moodsByDay,
+  sleepLogs,
   onQuickAddWater,
   onResetWaterToday,
   onToggleMeal,
@@ -497,7 +503,17 @@ export default function Home({
       </section>
       </div>
 
-      {/* 7. DAILY MOTIVATION */}
+      {/* 7. INTEGRATED WELLNESS INSIGHTS */}
+      <WellnessInsightsCard
+        cycleLogs={cycleLogs}
+        cycleSettings={cycleSettings}
+        symptomsByDay={symptomsByDay}
+        moodsByDay={moodsByDay}
+        sleepLogs={sleepLogs}
+        onNavigate={onNavigate}
+      />
+
+      {/* 8. DAILY MOTIVATION */}
       <section className="glass-card glass-card-tight row-between" style={{ gap: 14 }}>
         <LotusMoonIllustration size={52} />
         <div style={{ flex: 1 }}>

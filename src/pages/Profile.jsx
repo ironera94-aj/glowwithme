@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, ShieldCheck, Trash2, Check, LogOut, Sun, Moon, Monitor } from 'lucide-react';
+import { Bell, ShieldCheck, Trash2, Check, LogOut, Sun, Moon, Monitor, Download, Clock } from 'lucide-react';
 import { IOSSegmentedControl, IOSSwitch } from '../components/IOSPrimitives';
 import AppLockSettings from '../components/AppLockSettings';
 import {
@@ -14,8 +14,10 @@ export default function Profile({
   onChangeTheme,
   reminders,
   onUpdateReminder,
+  onSnoozeReminder,
   onTestReminder,
   onLocalLogout,
+  onExportData,
   onResetAllData,
   onAppLockChanged,
 }) {
@@ -245,14 +247,32 @@ export default function Profile({
                 />
               </div>
 
-              <IOSSwitch
-                checked={Boolean(cfg.enabled)}
-                label={`Toggle ${cfg.label}`}
-                onChange={(next) => onUpdateReminder(key, { enabled: next })}
-              />
+              <div className="row-center" style={{ gap: 8 }}>
+                {cfg.enabled && onSnoozeReminder ? (
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ fontSize: '0.72rem', padding: '4px 8px' }}
+                    onClick={() => onSnoozeReminder(key)}
+                    title="Snooze 15 minutes"
+                  >
+                    <Clock size={12} /> Snooze 15m
+                  </button>
+                ) : null}
+                <IOSSwitch
+                  checked={Boolean(cfg.enabled)}
+                  label={`Toggle ${cfg.label}`}
+                  onChange={(next) => onUpdateReminder(key, { enabled: next })}
+                />
+              </div>
             </div>
           ))}
         </div>
+
+        <p className="muted-note">
+          Lock-screen browser notifications use neutral check-in text and never display sensitive cycle
+          or symptom details by default.
+        </p>
       </section>
 
       <AppLockSettings onChanged={onAppLockChanged} />
@@ -291,6 +311,15 @@ export default function Profile({
           </div>
         ) : (
           <div className="row-center" style={{ flexWrap: 'wrap', gap: 10 }}>
+            {onExportData ? (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={onExportData}
+              >
+                <Download size={14} /> Export Data (JSON)
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn-secondary"
