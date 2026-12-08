@@ -57,6 +57,7 @@ export default function MealCard({ meal, isCompleted, onToggle, onSaveEdit }) {
           className="input-glass"
           placeholder="Meal name"
           value={title}
+          maxLength={80}
           onChange={(e) => setTitle(e.target.value)}
           required
         />
@@ -65,6 +66,7 @@ export default function MealCard({ meal, isCompleted, onToggle, onSaveEdit }) {
           className="input-glass"
           placeholder="Portion (e.g. 1 bowl, 200g)"
           value={portion}
+          maxLength={60}
           onChange={(e) => setPortion(e.target.value)}
         />
         <textarea
@@ -72,6 +74,7 @@ export default function MealCard({ meal, isCompleted, onToggle, onSaveEdit }) {
           rows={2}
           placeholder="Description or ingredients (optional)"
           value={description}
+          maxLength={400}
           onChange={(e) => setDescription(e.target.value)}
         />
 

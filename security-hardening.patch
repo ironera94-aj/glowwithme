@@ -1,0 +1,1097 @@
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/.github/dependabot.yml b/.github/dependabot.yml
+--- a/.github/dependabot.yml	1970-01-01 00:00:00.000000000 +0000
++++ b/.github/dependabot.yml	2026-12-08 05:22:28.350858186 +0000
+@@ -0,0 +1,11 @@
++version: 2
++updates:
++  - package-ecosystem: npm
++    directory: /
++    schedule:
++      interval: weekly
++    open-pull-requests-limit: 5
++  - package-ecosystem: github-actions
++    directory: /
++    schedule:
++      interval: weekly
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/.github/workflows/deploy.yml b/.github/workflows/deploy.yml
+--- a/.github/workflows/deploy.yml	2026-12-08 05:20:25.213089796 +0000
++++ b/.github/workflows/deploy.yml	2026-12-08 05:22:28.349726083 +0000
+@@ -5,10 +5,8 @@
+     branches: [main]
+   workflow_dispatch:
+ 
+-permissions:
+-  contents: read
+-  pages: write
+-  id-token: write
++# Least privilege: nothing by default; each job asks only for what it needs.
++permissions: {}
+ 
+ concurrency:
+   group: pages
+@@ -17,13 +15,22 @@
+ jobs:
+   build:
+     runs-on: ubuntu-latest
++    permissions:
++      contents: read
+     steps:
+       - uses: actions/checkout@v4
++        with:
++          persist-credentials: false
+       - uses: actions/setup-node@v4
+         with:
+           node-version: 22
+           cache: npm
+       - run: npm ci
++      # Report-only: lists known vulnerabilities in dependencies without blocking the deploy.
++      - run: npm audit --audit-level=high
++        continue-on-error: true
++      - run: npm run lint
++        continue-on-error: true
+       - run: npm run build
+       - uses: actions/upload-pages-artifact@v3
+         with:
+@@ -32,6 +39,9 @@
+   deploy:
+     needs: build
+     runs-on: ubuntu-latest
++    permissions:
++      pages: write
++      id-token: write
+     environment:
+       name: github-pages
+       url: ${{ steps.deployment.outputs.page_url }}
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/SECURITY.md b/SECURITY.md
+--- a/SECURITY.md	1970-01-01 00:00:00.000000000 +0000
++++ b/SECURITY.md	2026-12-08 05:26:03.079410909 +0000
+@@ -0,0 +1,46 @@
++# GlowWithMe — security review and mobile checklist
++
++Reviewed: source, git history (6 commits), config, CI workflow and lockfile of `antigravity_src`.
++Not possible offline: `npm audit` (run it yourself: `npm audit`), and testing on real iOS/Android devices.
++
++## What was already good
++- No secrets, API keys or tokens in the code or in any commit; `.git/config` has no embedded credentials.
++- No `dangerouslySetInnerHTML`, `eval`, `innerHTML` or external API calls. React escapes all user text.
++- Lockfile pulls only from `registry.npmjs.org` and every entry has an integrity hash; no git/file dependencies.
++- Motion-sensor permission is requested correctly and the listener is removed; notification text is generic.
++- Data stays on the device; the only third-party request is Google Fonts.
++
++## Findings and what was changed
++| # | Finding | Risk | Status |
++|---|---|---|---|
++| 1 | "Login" is only a `lunaflow_logged_in` flag. Anyone holding the phone sees all health data. | High on a shared/lost phone | **Fixed (partly):** optional PIN App Lock (salted PBKDF2, lockout, auto-lock after 30 s in background). It is a screen lock, not encryption. |
++| 2 | Everything is plaintext in `localStorage`. On GitHub Pages every project under the same username shares one origin, so another site you publish there could read this data. | Medium | **Open:** use a custom domain or move to native storage on mobile (see checklist). |
++| 3 | Stored data was trusted. A corrupted or tampered value crashed the app to a white screen (reproduced). | Medium | **Fixed:** every key is validated and size-limited on read and write (`src/utils/sanitize.js`). |
++| 4 | No Content-Security-Policy. | Medium | **Fixed:** strict CSP added to the production build (`csp.js`); `public/_headers` added for hosts that support headers. GitHub Pages cannot set headers, so clickjacking protection (`frame-ancestors`) needs a different host. |
++| 5 | "Reset Local Data" overwrote values with defaults instead of deleting them (12 keys stayed). | Medium (privacy) | **Fixed:** all `lunaflow_` keys, including the PIN, are removed. |
++| 6 | No input limits: step/water goals, name, age/height/weight and meal text could hold huge values. | Low–Medium | **Fixed:** clamped and length-limited. |
++| 7 | Video upload accepted any `video/*` file of any size. | Low | **Fixed:** MP4/WebM only, max 300 MB. |
++| 8 | Dev server `/data` path check let `../data-secrets/…` through (prefix bug). Dev only. | Low | **Fixed** (`devData.js`). Never run `vite --host` on untrusted Wi-Fi. |
++| 9 | CI gave the build job `pages: write` and `id-token: write`; credentials persisted in checkout. | Low | **Fixed:** per-job least privilege, `persist-credentials: false`, report-only `npm audit`, Dependabot added. |
++| 10 | Google Fonts sends each user's IP and user agent to Google. | Low–Medium for a health app | **Open:** self-host the fonts before release (`npm i @fontsource/inter @fontsource/playfair-display`). |
++| 11 | GitHub Actions are pinned by tag (`@v4`), not by commit SHA. | Low | **Open:** pin to SHAs (Dependabot can keep them updated). |
++
++## Before you build the mobile app
++**Data at rest**
++- `localStorage` is not encrypted. For health data use native secure storage: keep an encryption key in iOS Keychain / Android Keystore and store the data encrypted (or use SQLCipher).
++- Replace the PIN gate with biometric unlock (Face ID / fingerprint) backed by the Keystore/Keychain.
++- Android: set `android:allowBackup="false"` (and data-extraction rules). iOS: exclude the data from iCloud backup, or make sure it is encrypted.
++
++**WebView / network**
++- Release builds: no cleartext traffic (`usesCleartextTraffic=false`, keep iOS ATS on), no live-reload `server.url`, WebView debugging off, `allowFileAccess` off, navigation limited to the app origin.
++- Keep the CSP. Capacitor serves the app from its own origin, which `'self'` covers.
++
++**Permissions and screens**
++- Request only notifications and (if you read steps natively) activity recognition. No location, camera, microphone or contacts.
++- Hide screen contents in the app switcher (Android `FLAG_SECURE`, iOS snapshot cover) — period, symptom and weight data would otherwise show in recents.
++- Keep reminder text generic on the lock screen (it already is).
++
++**Release and legal**
++- Signing keystore and passwords stay out of the repo; use Play App Signing; enable R8/ProGuard.
++- Privacy policy URL, Google Play Data Safety form and App Store privacy labels (health & fitness data). In India the DPDP Act 2023 applies to personal data (notice, consent, deletion) and has rules for users under 18 — get this checked by a professional. Keep the "not medical advice" wording.
++- Run `npm audit`, keep `npm ci`, review every native plugin you add, and test the finished app against the OWASP MASVS (Level 1) checklist on real devices.
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/csp.js b/csp.js
+--- a/csp.js	1970-01-01 00:00:00.000000000 +0000
++++ b/csp.js	2026-12-08 05:21:41.907280604 +0000
+@@ -0,0 +1,26 @@
++import { createHash } from 'node:crypto';
++
++/** Content-Security-Policy for the production build. Inline <script> blocks (if the build emits any) are allowed by hash only. */
++export function buildCsp(html) {
++  const hashes = [...html.matchAll(/<script(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)]
++    .map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
++  return [
++    "default-src 'self'",
++    `script-src ${["'self'", ...hashes].join(' ')}`,
++    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", // React inline style attributes need unsafe-inline
++    "font-src 'self' https://fonts.gstatic.com data:",
++    "img-src 'self' data: blob:",
++    "media-src 'self' blob:",
++    "connect-src 'self'",
++    "object-src 'none'",
++    "base-uri 'self'",
++    "form-action 'self'",
++    "manifest-src 'self'",
++  ].join('; ');
++}
++
++export function injectCsp(html) {
++  if (/http-equiv=["']Content-Security-Policy["']/i.test(html)) return html;
++  const meta = `<meta http-equiv="Content-Security-Policy" content="${buildCsp(html)}" />`;
++  return html.replace(/<head[^>]*>/i, (m) => `${m}\n    ${meta}`);
++}
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/devData.js b/devData.js
+--- a/devData.js	1970-01-01 00:00:00.000000000 +0000
++++ b/devData.js	2026-12-08 05:21:41.906495088 +0000
+@@ -0,0 +1,14 @@
++import fs from 'node:fs';
++import path from 'node:path';
++
++/** Resolves a request URL to a file inside dataDir, or null (blocks ../ traversal, encoded variants, sibling-prefix dirs). */
++export function resolveDataFile(dataDir, requestUrl) {
++  let rel;
++  try { rel = decodeURIComponent((requestUrl || '/').split('?')[0].split('#')[0]); } catch { return null; }
++  if (rel.includes('\0')) return null;
++  const root = path.resolve(dataDir);
++  const filePath = path.resolve(root, `.${path.sep}${rel.replace(/^[/\\]+/, '')}`);
++  const inside = path.relative(root, filePath);
++  if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) return null;
++  try { return fs.statSync(filePath).isFile() ? filePath : null; } catch { return null; }
++}
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/index.html b/index.html
+--- a/index.html	2026-12-08 05:20:25.230812881 +0000
++++ b/index.html	2026-12-08 05:22:18.716368161 +0000
+@@ -4,6 +4,7 @@
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+     <meta name="theme-color" content="#FFF8F2" />
++    <meta name="referrer" content="no-referrer" />
+     <title>GlowWithMe — Bloom into balance.</title>
+     <link rel="preconnect" href="https://fonts.googleapis.com" />
+     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/public/_headers b/public/_headers
+--- a/public/_headers	1970-01-01 00:00:00.000000000 +0000
++++ b/public/_headers	2026-12-08 05:22:28.351880537 +0000
+@@ -0,0 +1,9 @@
++# Security headers for hosts that support a _headers file (Netlify, Cloudflare Pages).
++# GitHub Pages ignores this file and cannot set custom headers; there the CSP <meta> tag that the build adds is the protection.
++/*
++  X-Content-Type-Options: nosniff
++  Referrer-Policy: no-referrer
++  X-Frame-Options: DENY
++  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
++  Strict-Transport-Security: max-age=31536000; includeSubDomains
++  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/src/App.jsx b/src/App.jsx
+--- a/src/App.jsx	2026-12-08 05:20:25.253783578 +0000
++++ b/src/App.jsx	2026-12-08 05:22:18.714755118 +0000
+@@ -13,6 +13,25 @@
+ import { getTodayKey, getISTHourMinute } from './utils/dateKey';
+ import { fetchMealPlanFromPublic } from './utils/mealPlanLoader';
+ import { sendWellnessNotification } from './utils/notifications';
++import LockScreen from './components/LockScreen';
++import { hasPin } from './utils/pinLock';
++import { clearAllAppData } from './utils/appData';
++import {
++  sanitizeProfile,
++  sanitizeReminders,
++  sanitizeEntriesByDay,
++  sanitizeYogaByDay,
++  sanitizeCompletedMeals,
++  sanitizeBoolMap,
++  sanitizeBool,
++  sanitizeTheme,
++  sanitizeMealDay,
++  sanitizeMealPlanOrNull,
++  sanitizeCustomMealPlan,
++} from './utils/sanitize';
++
++const sanitizeStepsByDay = sanitizeEntriesByDay('steps', 100000, { sources: ['manual', 'device'] });
++const sanitizeWaterByDay = sanitizeEntriesByDay('amount', 3000);
+ 
+ const DEFAULT_PROFILE = {
+   name: '',
+@@ -32,27 +51,31 @@
+   bedtime: { label: 'Bedtime Wind-Down', time: '22:00', enabled: false },
+ };
+ 
++const AUTO_LOCK_MS = 30000; // lock again after the app has been in the background this long
++
+ export default function App() {
+   const [activeTab, setActiveTab] = useState('home');
+   const [selectedYogaPose, setSelectedYogaPose] = useState(null);
+   const [toast, setToast] = useState(null);
+ 
+-  const [profile, setProfile] = useLocalStorage('lunaflow_profile', DEFAULT_PROFILE);
+-  const [reminders, setReminders] = useLocalStorage('lunaflow_reminders', DEFAULT_REMINDERS);
+-  const [stepsByDay, setStepsByDay] = useLocalStorage('lunaflow_steps_by_day', {});
+-  const [waterByDay, setWaterByDay] = useLocalStorage('lunaflow_water_by_day', {});
+-  const [yogaByDay, setYogaByDay] = useLocalStorage('lunaflow_yoga_by_day', {});
+-  const [completedMeals, setCompletedMeals] = useLocalStorage('lunaflow_completed_meals', {});
+-  const [checkedGroceries, setCheckedGroceries] = useLocalStorage('lunaflow_groceries', {});
+-  const [checkedHabits, setCheckedHabits] = useLocalStorage('lunaflow_meal_habits', {});
+-  const [selectedMealDay, setSelectedMealDay] = useLocalStorage('lunaflow_selected_meal_day', 1);
+-  const [customMealPlan, setCustomMealPlan] = useLocalStorage('lunaflow_custom_meal_plan', null);
+-  const [isLoggedIn, setIsLoggedIn] = useLocalStorage('lunaflow_logged_in', false);
+-  const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage('lunaflow_sidebar_collapsed', false);
+-  const [theme, setTheme] = useLocalStorage('lunaflow_theme_mode', 'system');
++  const [profile, setProfile] = useLocalStorage('lunaflow_profile', DEFAULT_PROFILE, sanitizeProfile(DEFAULT_PROFILE));
++  const [reminders, setReminders] = useLocalStorage('lunaflow_reminders', DEFAULT_REMINDERS, sanitizeReminders(DEFAULT_REMINDERS));
++  const [stepsByDay, setStepsByDay] = useLocalStorage('lunaflow_steps_by_day', {}, sanitizeStepsByDay);
++  const [waterByDay, setWaterByDay] = useLocalStorage('lunaflow_water_by_day', {}, sanitizeWaterByDay);
++  const [yogaByDay, setYogaByDay] = useLocalStorage('lunaflow_yoga_by_day', {}, sanitizeYogaByDay);
++  const [completedMeals, setCompletedMeals] = useLocalStorage('lunaflow_completed_meals', {}, sanitizeCompletedMeals);
++  const [checkedGroceries, setCheckedGroceries] = useLocalStorage('lunaflow_groceries', {}, sanitizeBoolMap());
++  const [checkedHabits, setCheckedHabits] = useLocalStorage('lunaflow_meal_habits', {}, sanitizeBoolMap());
++  const [selectedMealDay, setSelectedMealDay] = useLocalStorage('lunaflow_selected_meal_day', 1, sanitizeMealDay);
++  const [customMealPlan, setCustomMealPlan] = useLocalStorage('lunaflow_custom_meal_plan', null, sanitizeMealPlanOrNull);
++  const [isLoggedIn, setIsLoggedIn] = useLocalStorage('lunaflow_logged_in', false, sanitizeBool(false));
++  const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage('lunaflow_sidebar_collapsed', false, sanitizeBool(false));
++  const [theme, setTheme] = useLocalStorage('lunaflow_theme_mode', 'system', sanitizeTheme);
+ 
+   const [mealPlan, setMealPlan] = useState(customMealPlan);
+   const [mealPlanError, setMealPlanError] = useState('');
++  const [locked, setLocked] = useState(hasPin);
++  const [pinEnabled, setPinEnabled] = useState(hasPin);
+ 
+   const todayKey = getTodayKey();
+ 
+@@ -107,6 +130,22 @@
+     return () => window.clearTimeout(t);
+   }, [toast]);
+ 
++  // Re-lock after the app has been in the background for a while
++  useEffect(() => {
++    if (!pinEnabled) return undefined;
++    let hiddenAt = null;
++    const onVisibility = () => {
++      if (document.visibilityState === 'hidden') {
++        hiddenAt = Date.now();
++      } else if (hiddenAt !== null) {
++        if (Date.now() - hiddenAt >= AUTO_LOCK_MS) setLocked(true);
++        hiddenAt = null;
++      }
++    };
++    document.addEventListener('visibilitychange', onVisibility);
++    return () => document.removeEventListener('visibilitychange', onVisibility);
++  }, [pinEnabled]);
++
+   // Check scheduled reminders once per minute while app is open
+   useEffect(() => {
+     const checkReminders = () => {
+@@ -248,12 +287,13 @@
+     (dayNumber, mealKey, updatedMeal) => {
+       setMealPlan((prev) => {
+         if (!prev?.days) return prev;
+-        const nextPlan = {
++        const nextPlan = sanitizeCustomMealPlan({
+           ...prev,
+           days: prev.days.map((d) =>
+             d.day === dayNumber ? { ...d, [mealKey]: updatedMeal } : d
+           ),
+-        };
++        });
++        if (!nextPlan) return prev;
+         setCustomMealPlan(nextPlan);
+         return nextPlan;
+       });
+@@ -296,18 +336,9 @@
+   );
+ 
+   const handleResetAllData = () => {
+-    setProfile(DEFAULT_PROFILE);
+-    setReminders(DEFAULT_REMINDERS);
+-    setStepsByDay({});
+-    setWaterByDay({});
+-    setYogaByDay({});
+-    setCompletedMeals({});
+-    setCheckedGroceries({});
+-    setCheckedHabits({});
+-    setSelectedMealDay(1);
+-    setCustomMealPlan(null);
+-    setIsLoggedIn(false);
+-    setToast({ id: Date.now(), title: 'Data Reset', body: 'All local wellness logs cleared.' });
++    // Remove every stored key (profile, logs, PIN...) rather than overwriting with defaults, then restart clean.
++    clearAllAppData();
++    window.location.reload();
+   };
+ 
+   const handleNavigate = (tab) => {
+@@ -318,6 +349,18 @@
+ 
+   const completedPosesToday = todayYogaSessions.map((s) => s.poseId);
+ 
++  if (locked) {
++    return (
++      <div className="ios-layout">
++        <div className="app-shell">
++          <main>
++            <LockScreen onUnlock={() => setLocked(false)} />
++          </main>
++        </div>
++      </div>
++    );
++  }
++
+   return (
+     <div className="ios-layout">
+       {isLoggedIn ? (
+@@ -477,6 +520,7 @@
+             }
+             onLocalLogout={() => setIsLoggedIn(false)}
+             onResetAllData={handleResetAllData}
++            onAppLockChanged={setPinEnabled}
+           />
+         ) : null}
+       </main>
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/src/components/AppLockSettings.jsx b/src/components/AppLockSettings.jsx
+--- a/src/components/AppLockSettings.jsx	1970-01-01 00:00:00.000000000 +0000
++++ b/src/components/AppLockSettings.jsx	2026-12-08 05:22:18.643028626 +0000
+@@ -0,0 +1,77 @@
++import { useState } from 'react';
++import { Lock } from 'lucide-react';
++import { hasPin, isPinLockSupported, pinProblem, removePin, setPin, verifyPin } from '../utils/pinLock';
++
++export default function AppLockSettings({ onChanged }) {
++  const supported = isPinLockSupported();
++  const [enabled, setEnabled] = useState(hasPin);
++  const [mode, setMode] = useState('idle'); // idle | enable | change | disable
++  const [current, setCurrent] = useState('');
++  const [next, setNext] = useState('');
++  const [confirm, setConfirm] = useState('');
++  const [msg, setMsg] = useState('');
++  const [busy, setBusy] = useState(false);
++
++  const reset = () => { setMode('idle'); setCurrent(''); setNext(''); setConfirm(''); };
++  const digits = (setter) => (e) => setter(e.target.value.replace(/\D/g, '').slice(0, 8));
++
++  async function submit(e) {
++    e.preventDefault();
++    if (busy) return;
++    setBusy(true); setMsg('');
++    try {
++      if (mode !== 'enable') {
++        const check = await verifyPin(current);
++        if (!check.ok) { setMsg(check.lockedMs ? 'Too many attempts. Try again shortly.' : 'Current PIN is incorrect.'); return; }
++      }
++      if (mode === 'disable') { removePin(); setEnabled(false); onChanged?.(false); reset(); setMsg('App lock turned off.'); return; }
++      const problem = pinProblem(next);
++      if (problem) { setMsg(problem); return; }
++      if (next !== confirm) { setMsg('The two PINs do not match.'); return; }
++      await setPin(next);
++      setEnabled(true); onChanged?.(true); reset(); setMsg(mode === 'enable' ? 'App lock turned on.' : 'PIN changed.');
++    } catch (err) {
++      setMsg(err.message || 'Could not update the app lock.');
++    } finally { setBusy(false); }
++  }
++
++  const field = (id, label, value, setter) => (
++    <div className="stack-sm">
++      <label className="muted-note" htmlFor={id}>{label}</label>
++      <input id={id} className="input-glass" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]*" maxLength={8} value={value} onChange={digits(setter)} />
++    </div>
++  );
++
++  return (
++    <section className="glass-card stack-md">
++      <div className="row-center"><Lock size={18} color="var(--primary)" /><h2 className="section-title">App Lock</h2></div>
++      <p className="subtitle" style={{ fontSize: '0.8rem' }}>
++        Ask for a PIN when the app opens and after it has been in the background for 30 seconds. This keeps casual viewers out on a shared
++        or lost phone. It does not encrypt your data. The PIN is stored only as a salted hash and cannot be recovered; if you forget it you must erase the app data.
++      </p>
++      {!supported ? <p className="muted-note" role="status">App lock needs a secure (HTTPS) connection and is unavailable here.</p> : null}
++      {msg ? <p className="muted-note" role="status">{msg}</p> : null}
++      {supported && mode === 'idle' ? (
++        <div className="row-center" style={{ gap: 8, flexWrap: 'wrap' }}>
++          {enabled ? (
++            <>
++              <button type="button" className="btn-secondary" onClick={() => { setMsg(''); setMode('change'); }}>Change PIN</button>
++              <button type="button" className="btn-danger-soft" onClick={() => { setMsg(''); setMode('disable'); }}>Turn off</button>
++            </>
++          ) : <button type="button" className="btn-primary" onClick={() => { setMsg(''); setMode('enable'); }}>Turn on App Lock</button>}
++        </div>
++      ) : null}
++      {supported && mode !== 'idle' ? (
++        <form className="stack-md" onSubmit={submit}>
++          {mode !== 'enable' ? field('lock-current', 'Current PIN', current, setCurrent) : null}
++          {mode !== 'disable' ? field('lock-new', 'New PIN (4–8 digits)', next, setNext) : null}
++          {mode !== 'disable' ? field('lock-confirm', 'Confirm new PIN', confirm, setConfirm) : null}
++          <div className="row-center" style={{ gap: 8 }}>
++            <button type="submit" className="btn-primary" disabled={busy}>{mode === 'disable' ? 'Turn off' : 'Save PIN'}</button>
++            <button type="button" className="btn-secondary" onClick={reset}>Cancel</button>
++          </div>
++        </form>
++      ) : null}
++    </section>
++  );
++}
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/src/components/LockScreen.jsx b/src/components/LockScreen.jsx
+--- a/src/components/LockScreen.jsx	1970-01-01 00:00:00.000000000 +0000
++++ b/src/components/LockScreen.jsx	2026-12-08 05:22:18.641732497 +0000
+@@ -0,0 +1,62 @@
++import { useEffect, useState } from 'react';
++import { Lock, Trash2 } from 'lucide-react';
++import { verifyPin } from '../utils/pinLock';
++import { clearAllAppData } from '../utils/appData';
++import { LotusMoonIllustration } from './WellnessIllustrations';
++
++export default function LockScreen({ onUnlock }) {
++  const [pin, setPin] = useState('');
++  const [error, setError] = useState('');
++  const [busy, setBusy] = useState(false);
++  const [lockedMs, setLockedMs] = useState(0);
++  const [confirmErase, setConfirmErase] = useState(false);
++
++  useEffect(() => {
++    if (lockedMs <= 0) return undefined;
++    const t = window.setInterval(() => setLockedMs((ms) => Math.max(0, ms - 1000)), 1000);
++    return () => window.clearInterval(t);
++  }, [lockedMs]);
++
++  const handleSubmit = async (e) => {
++    e.preventDefault();
++    if (busy || lockedMs > 0) return;
++    setBusy(true);
++    const result = await verifyPin(pin);
++    setBusy(false);
++    setPin('');
++    if (result.ok) { setError(''); onUnlock(); return; }
++    if (result.lockedMs) { setLockedMs(result.lockedMs); setError('Too many attempts. Please wait.'); return; }
++    setError(`Incorrect PIN. ${result.remaining} attempt${result.remaining === 1 ? '' : 's'} left before a short lockout.`);
++  };
++
++  const eraseAndRestart = () => { clearAllAppData(); window.location.reload(); };
++
++  return (
++    <div className="stack-lg fade-in-up" style={{ minHeight: 'calc(100dvh - 110px)', justifyContent: 'center', maxWidth: 360, margin: '0 auto' }}>
++      <div className="stack-sm" style={{ alignItems: 'center', textAlign: 'center' }}>
++        <LotusMoonIllustration size={72} />
++        <h1 className="display-title">GlowWithMe is locked</h1>
++        <p className="subtitle">Enter your PIN to continue.</p>
++      </div>
++      <form className="glass-card stack-md" onSubmit={handleSubmit}>
++        <label className="muted-note" htmlFor="unlock-pin" style={{ fontWeight: 600 }}>PIN</label>
++        <input id="unlock-pin" className="input-glass" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]*"
++          maxLength={8} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} disabled={lockedMs > 0} autoFocus />
++        {error ? <div role="alert" className="muted-note" style={{ color: 'var(--danger, #b3261e)' }}>{error}</div> : null}
++        {lockedMs > 0 ? <div role="status" className="muted-note">Try again in {Math.ceil(lockedMs / 1000)} s.</div> : null}
++        <button type="submit" className="btn-primary" disabled={busy || lockedMs > 0 || pin.length < 4}><Lock size={14} /> Unlock</button>
++        {confirmErase ? (
++          <div className="stack-sm">
++            <p className="muted-note">This permanently erases all GlowWithMe data on this device, including your PIN.</p>
++            <div className="row-center" style={{ gap: 8 }}>
++              <button type="button" className="btn-danger-soft" onClick={eraseAndRestart}><Trash2 size={14} /> Erase everything</button>
++              <button type="button" className="btn-secondary" onClick={() => setConfirmErase(false)}>Cancel</button>
++            </div>
++          </div>
++        ) : (
++          <button type="button" className="btn-ghost" style={{ alignSelf: 'center' }} onClick={() => setConfirmErase(true)}>Forgot PIN?</button>
++        )}
++      </form>
++    </div>
++  );
++}
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/src/components/MealCard.jsx b/src/components/MealCard.jsx
+--- a/src/components/MealCard.jsx	2026-12-08 05:20:25.253994041 +0000
++++ b/src/components/MealCard.jsx	2026-12-08 05:22:18.715554503 +0000
+@@ -57,6 +57,7 @@
+           className="input-glass"
+           placeholder="Meal name"
+           value={title}
++          maxLength={80}
+           onChange={(e) => setTitle(e.target.value)}
+           required
+         />
+@@ -65,6 +66,7 @@
+           className="input-glass"
+           placeholder="Portion (e.g. 1 bowl, 200g)"
+           value={portion}
++          maxLength={60}
+           onChange={(e) => setPortion(e.target.value)}
+         />
+         <textarea
+@@ -72,6 +74,7 @@
+           rows={2}
+           placeholder="Description or ingredients (optional)"
+           value={description}
++          maxLength={400}
+           onChange={(e) => setDescription(e.target.value)}
+         />
+ 
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/src/components/VideoPlayer.jsx b/src/components/VideoPlayer.jsx
+--- a/src/components/VideoPlayer.jsx	2026-12-08 05:20:25.254042903 +0000
++++ b/src/components/VideoPlayer.jsx	2026-12-08 05:22:18.715933193 +0000
+@@ -1,6 +1,9 @@
+ import { useRef, useState, useEffect } from 'react';
+ import { Play, RotateCcw, Film, RefreshCw, Maximize2, Upload } from 'lucide-react';
+ 
++const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
++const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm'];
++
+ export default function VideoPlayer({ src, title, durationLabel = '~10s demonstration clip' }) {
+   const containerRef = useRef(null);
+   const videoRef = useRef(null);
+@@ -12,6 +15,7 @@
+   const [measuredSeconds, setMeasuredSeconds] = useState(null);
+   const [customVideoUrl, setCustomVideoUrl] = useState(null);
+   const [customVideoName, setCustomVideoName] = useState('');
++  const [uploadError, setUploadError] = useState('');
+ 
+   useEffect(() => {
+     return () => {
+@@ -54,7 +58,17 @@
+ 
+   const handleUploadVideo = (e) => {
+     const file = e.target.files?.[0];
++    e.target.value = '';
+     if (!file) return;
++    if (!ALLOWED_VIDEO_TYPES.includes(file.type)) {
++      setUploadError('Please choose an MP4 or WebM video.');
++      return;
++    }
++    if (file.size > MAX_UPLOAD_BYTES) {
++      setUploadError('That video is larger than 300 MB.');
++      return;
++    }
++    setUploadError('');
+     if (customVideoUrl) {
+       URL.revokeObjectURL(customVideoUrl);
+     }
+@@ -112,11 +126,17 @@
+       <input
+         ref={fileInputRef}
+         type="file"
+-        accept="video/mp4,video/webm,video/*"
++        accept="video/mp4,video/webm"
+         style={{ display: 'none' }}
+         onChange={handleUploadVideo}
+       />
+ 
++      {uploadError ? (
++        <p className="muted-note" role="alert" style={{ padding: '4px 8px' }}>
++          {uploadError}
++        </p>
++      ) : null}
++
+       <div className="video-meta-bar" style={{ flexWrap: 'wrap' }}>
+         <div className="row-center" style={{ gap: 6 }}>
+           <Play size={13} color="var(--primary)" />
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/src/hooks/useLocalStorage.js b/src/hooks/useLocalStorage.js
+--- a/src/hooks/useLocalStorage.js	2026-12-08 05:20:25.254172790 +0000
++++ b/src/hooks/useLocalStorage.js	2026-12-08 05:21:41.904777759 +0000
+@@ -1,28 +1,43 @@
+-import { useState, useEffect, useCallback } from 'react';
++import { useState, useEffect, useCallback, useRef } from 'react';
+ 
+ /**
+  * Persistent state hook backed by window.localStorage.
+- * Safely handles JSON parse errors and SSR/storage quota edge cases.
++ * `sanitize(value)` (optional) validates + normalises data on every read AND every write, so malformed,
++ * oversized or tampered values can never reach the UI or be saved back.
+  */
+-export function useLocalStorage(key, initialValue) {
++export function useLocalStorage(key, initialValue, sanitize) {
++  const sanitizeRef = useRef(sanitize);
++  sanitizeRef.current = sanitize;
++
++  const fallback = useCallback(
++    () => (typeof initialValue === 'function' ? initialValue() : initialValue),
++    [initialValue]
++  );
++
++  const clean = useCallback(
++    (value) => {
++      if (!sanitizeRef.current) return value;
++      try { return sanitizeRef.current(value); } catch { return fallback(); }
++    },
++    [fallback]
++  );
++
+   const readValue = useCallback(() => {
+     try {
+       const item = window.localStorage.getItem(key);
+-      if (item === null) {
+-        return typeof initialValue === 'function' ? initialValue() : initialValue;
+-      }
+-      return JSON.parse(item);
++      if (item === null) return fallback();
++      return clean(JSON.parse(item));
+     } catch {
+-      return typeof initialValue === 'function' ? initialValue() : initialValue;
++      return fallback();
+     }
+-  }, [key, initialValue]);
++  }, [key, fallback, clean]);
+ 
+   const [storedValue, setStoredValue] = useState(readValue);
+ 
+   const setValue = useCallback(
+     (value) => {
+       setStoredValue((prev) => {
+-        const nextValue = typeof value === 'function' ? value(prev) : value;
++        const nextValue = clean(typeof value === 'function' ? value(prev) : value);
+         try {
+           window.localStorage.setItem(key, JSON.stringify(nextValue));
+         } catch {
+@@ -31,7 +46,7 @@
+         return nextValue;
+       });
+     },
+-    [key]
++    [key, clean]
+   );
+ 
+   useEffect(() => {
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/src/pages/Profile.jsx b/src/pages/Profile.jsx
+--- a/src/pages/Profile.jsx	2026-12-08 05:20:25.254328739 +0000
++++ b/src/pages/Profile.jsx	2026-12-08 05:22:18.715246682 +0000
+@@ -1,6 +1,7 @@
+ import { useState } from 'react';
+ import { Bell, ShieldCheck, Trash2, Check, LogOut, Sun, Moon, Monitor } from 'lucide-react';
+ import { IOSSegmentedControl, IOSSwitch } from '../components/IOSPrimitives';
++import AppLockSettings from '../components/AppLockSettings';
+ import {
+   getNotificationPermission,
+   requestNotificationPermission,
+@@ -16,6 +17,7 @@
+   onTestReminder,
+   onLocalLogout,
+   onResetAllData,
++  onAppLockChanged,
+ }) {
+   const [permStatus, setPermStatus] = useState(getNotificationPermission);
+   const [confirmReset, setConfirmReset] = useState(false);
+@@ -51,6 +53,8 @@
+             type="text"
+             className="input-glass"
+             placeholder="Your name"
++            maxLength={40}
++            autoComplete="off"
+             value={profile.name}
+             onChange={(e) => onUpdateProfile({ name: e.target.value })}
+           />
+@@ -251,6 +255,8 @@
+         </div>
+       </section>
+ 
++      <AppLockSettings onChanged={onAppLockChanged} />
++
+       {/* Privacy & Data Reset */}
+       <section className="glass-card stack-md">
+         <div className="row-center">
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/src/utils/appData.js b/src/utils/appData.js
+--- a/src/utils/appData.js	1970-01-01 00:00:00.000000000 +0000
++++ b/src/utils/appData.js	2026-12-08 05:21:41.903324496 +0000
+@@ -0,0 +1,13 @@
++export const APP_PREFIX = 'lunaflow_';
++
++/** Really removes every key this app stores (including the app-lock PIN record), instead of overwriting with defaults. */
++export function clearAllAppData() {
++  try {
++    const keys = [];
++    for (let i = 0; i < window.localStorage.length; i += 1) {
++      const k = window.localStorage.key(i);
++      if (k && k.startsWith(APP_PREFIX)) keys.push(k);
++    }
++    keys.forEach((k) => window.localStorage.removeItem(k));
++  } catch { /* storage unavailable */ }
++}
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/src/utils/pinLock.js b/src/utils/pinLock.js
+--- a/src/utils/pinLock.js	1970-01-01 00:00:00.000000000 +0000
++++ b/src/utils/pinLock.js	2026-12-08 05:21:41.905696715 +0000
+@@ -0,0 +1,75 @@
++// Optional app lock. The PIN is never stored: only a salted PBKDF2-SHA256 hash.
++// IMPORTANT (be honest in the UI): this is a screen lock that stops casual access on a shared or lost phone.
++// It does NOT encrypt the data in localStorage. For encryption at rest use the native secure storage described in SECURITY.md.
++export const PIN_KEY = 'lunaflow_pin_v1';
++export const PIN_PATTERN = /^\d{4,8}$/;
++const ITERATIONS = 210_000;
++const FREE_ATTEMPTS = 5;            // after this many wrong PINs, lock out with growing delays
++const BASE_LOCKOUT_MS = 30_000;
++const MAX_LOCKOUT_MS = 15 * 60_000;
++
++const enc = new TextEncoder();
++const toB64 = (u8) => btoa(String.fromCharCode(...u8));
++const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
++
++export const isPinLockSupported = () =>
++  typeof window !== 'undefined' && typeof crypto !== 'undefined' && !!crypto.subtle && window.isSecureContext !== false;
++
++function load() {
++  try {
++    const rec = JSON.parse(window.localStorage.getItem(PIN_KEY));
++    if (rec && rec.v === 1 && typeof rec.salt === 'string' && typeof rec.hash === 'string' && Number.isInteger(rec.iterations)) return rec;
++  } catch { /* ignore */ }
++  return null;
++}
++const save = (rec) => { try { window.localStorage.setItem(PIN_KEY, JSON.stringify(rec)); } catch { /* ignore */ } };
++
++async function derive(pin, salt, iterations) {
++  const key = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
++  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256));
++}
++function equal(a, b) { // constant-time compare
++  if (a.length !== b.length) return false;
++  let d = 0; for (let i = 0; i < a.length; i += 1) d |= a[i] ^ b[i];
++  return d === 0;
++}
++
++export const hasPin = () => load() !== null;
++export const removePin = () => { try { window.localStorage.removeItem(PIN_KEY); } catch { /* ignore */ } };
++
++export function pinProblem(pin) {
++  if (!PIN_PATTERN.test(pin)) return 'Use 4 to 8 digits.';
++  if (/^(\d)\1+$/.test(pin)) return 'Avoid repeating the same digit.';
++  const up = '0123456789', down = '9876543210';
++  if (up.includes(pin) || down.includes(pin)) return 'Avoid simple sequences like 1234.';
++  return '';
++}
++
++export async function setPin(pin) {
++  const problem = pinProblem(pin);
++  if (problem) throw new Error(problem);
++  if (!isPinLockSupported()) throw new Error('App lock needs a secure (HTTPS) connection.');
++  const salt = crypto.getRandomValues(new Uint8Array(16));
++  const hash = await derive(pin, salt, ITERATIONS);
++  save({ v: 1, salt: toB64(salt), hash: toB64(hash), iterations: ITERATIONS, fails: 0, lockedUntil: 0 });
++}
++
++/** Returns { ok } or { ok:false, lockedMs } or { ok:false, remaining } */
++export async function verifyPin(pin, now = Date.now()) {
++  const rec = load();
++  if (!rec) return { ok: true };
++  if (rec.lockedUntil > now) return { ok: false, lockedMs: rec.lockedUntil - now };
++  const candidate = PIN_PATTERN.test(pin) ? await derive(pin, fromB64(rec.salt), rec.iterations) : new Uint8Array(32);
++  if (PIN_PATTERN.test(pin) && equal(candidate, fromB64(rec.hash))) {
++    save({ ...rec, fails: 0, lockedUntil: 0 });
++    return { ok: true };
++  }
++  const fails = (rec.fails || 0) + 1;
++  let lockedUntil = 0, lockedMs = 0;
++  if (fails >= FREE_ATTEMPTS) {
++    lockedMs = Math.min(BASE_LOCKOUT_MS * 2 ** (fails - FREE_ATTEMPTS), MAX_LOCKOUT_MS);
++    lockedUntil = now + lockedMs;
++  }
++  save({ ...rec, fails, lockedUntil });
++  return lockedMs ? { ok: false, lockedMs } : { ok: false, remaining: FREE_ATTEMPTS - fails };
++}
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/src/utils/sanitize.js b/src/utils/sanitize.js
+--- a/src/utils/sanitize.js	1970-01-01 00:00:00.000000000 +0000
++++ b/src/utils/sanitize.js	2026-12-08 05:23:03.386328067 +0000
+@@ -0,0 +1,149 @@
++// Validation / sanitising for everything read from or written to localStorage.
++// Data in localStorage can be corrupted, edited by the user, or written by other scripts on the same origin
++// (e.g. other GitHub Pages projects under the same username). It must never be trusted to have the right shape.
++
++export const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
++export const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
++
++export function cleanText(v, max = 60, { multiline = false } = {}) {
++  if (typeof v !== 'string') return '';
++  const stripped = multiline ? v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '') : v.replace(/[\u0000-\u001F\u007F]/g, '');
++  return stripped.slice(0, max);
++}
++
++export function clampInt(v, min, max, fallback) {
++  const n = Math.round(Number(v));
++  if (!Number.isFinite(n)) return fallback;
++  return Math.min(max, Math.max(min, n));
++}
++
++const isoOrEmpty = (v) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v.slice(0, 40) : '');
++const bool = (v) => v === true;
++
++// ---- profile -----------------------------------------------------------------------------------------------
++const FOCUS = ['Balanced Routine', 'Gentle Movement', 'Mindful Nutrition', 'Hydration & Rest'];
++// Keeps what the user is typing (e.g. "60.") but rejects non-numeric text and caps the maximum.
++function numberString(x, max, allowDecimal) {
++  const m = /^(\d{0,6})(?:\.(\d*))?$/.exec(String(x ?? '').trim());
++  if (!m || (m[2] !== undefined && !allowDecimal)) return '';
++  const whole = m[1];
++  if (whole === '' ) return '';
++  const s = m[2] !== undefined ? `${whole}.${m[2].slice(0, 1)}` : whole;
++  return Number(s) > max ? String(max) : s;
++}
++
++export const sanitizeProfile = (defaults) => (v) => {
++  const p = isPlainObject(v) ? v : {};
++  return {
++    name: cleanText(p.name, 40),
++    age: numberString(p.age, 110, false),
++    heightCm: numberString(p.heightCm, 250, false),
++    weightKg: numberString(p.weightKg, 250, true),
++    focus: FOCUS.includes(p.focus) ? p.focus : defaults.focus,
++    stepGoal: clampInt(p.stepGoal, 500, 50000, defaults.stepGoal),
++    waterGoalMl: clampInt(p.waterGoalMl, 500, 6000, defaults.waterGoalMl),
++  };
++};
++
++// ---- reminders ---------------------------------------------------------------------------------------------
++const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
++export const sanitizeReminders = (defaults) => (v) => {
++  const src = isPlainObject(v) ? v : {};
++  return Object.fromEntries(Object.entries(defaults).map(([key, def]) => {
++    const r = isPlainObject(src[key]) ? src[key] : {};
++    return [key, { label: def.label, time: HHMM.test(r.time) ? r.time : def.time, enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled }];
++  }));
++};
++
++// ---- per-day logs ------------------------------------------------------------------------------------------
++const MAX_ENTRIES_PER_DAY = 500;
++export const sanitizeEntriesByDay = (field, max, { sources } = {}) => (v) => {
++  if (!isPlainObject(v)) return {};
++  const out = {};
++  for (const [day, list] of Object.entries(v)) {
++    if (!DATE_KEY.test(day) || !Array.isArray(list)) continue;
++    const clean = [];
++    list.slice(0, MAX_ENTRIES_PER_DAY).forEach((e, i) => {
++      if (!isPlainObject(e)) return;
++      const n = Math.round(Number(e[field]));
++      if (!Number.isFinite(n) || n < 1 || n > max) return;
++      const entry = { id: cleanText(e.id, 60) || `restored-${day}-${i}`, [field]: n, timestamp: isoOrEmpty(e.timestamp) };
++      if (sources) entry.source = sources.includes(e.source) ? e.source : sources[0];
++      clean.push(entry);
++    });
++    out[day] = clean;
++  }
++  return out;
++};
++
++export const sanitizeYogaByDay = (v) => {
++  if (!isPlainObject(v)) return {};
++  const out = {};
++  for (const [day, list] of Object.entries(v)) {
++    if (!DATE_KEY.test(day) || !Array.isArray(list)) continue;
++    out[day] = list.slice(0, MAX_ENTRIES_PER_DAY).filter(isPlainObject).map((e, i) => ({
++      id: cleanText(e.id, 80) || `restored-${day}-${i}`,
++      poseId: cleanText(e.poseId, 60), poseName: cleanText(e.poseName, 80), timestamp: isoOrEmpty(e.timestamp),
++    })).filter((e) => e.poseId);
++  }
++  return out;
++};
++
++// ---- checklists / flags ------------------------------------------------------------------------------------
++export const sanitizeBoolMap = (keyMax = 120, maxKeys = 500) => (v) => {
++  if (!isPlainObject(v)) return {};
++  return Object.fromEntries(Object.entries(v).slice(0, maxKeys).filter(([k]) => k.length > 0 && k.length <= keyMax).map(([k, val]) => [k, bool(val)]));
++};
++
++export const sanitizeCompletedMeals = (v) => {
++  if (!isPlainObject(v)) return {};
++  const out = {};
++  for (const [day, meals] of Object.entries(v)) {
++    if (!/^day-\d{1,3}$/.test(day) || !isPlainObject(meals)) continue;
++    out[day] = Object.fromEntries(Object.entries(meals).filter(([k]) => /^[A-Za-z]{1,24}$/.test(k)).map(([k, val]) => [k, bool(val)]));
++  }
++  return out;
++};
++
++export const sanitizeBool = (fallback) => (v) => (typeof v === 'boolean' ? v : fallback);
++export const sanitizeTheme = (v) => (['system', 'light', 'dark'].includes(v) ? v : 'system');
++export const sanitizeMealDay = (v) => clampInt(v, 1, 60, 1);
++
++// ---- user-edited meal plan ---------------------------------------------------------------------------------
++const MEAL_KEYS = ['breakfast', 'lunch', 'eveningSnack', 'dinner'];
++const MAX_PLAN_BYTES = 300_000;
++export const MEAL_LIMITS = { title: 80, portion: 60, description: 400 };
++
++function cleanMeal(m, type) {
++  const o = isPlainObject(m) ? m : {};
++  return {
++    type: cleanText(o.type, 30) || type,
++    title: cleanText(o.title, MEAL_LIMITS.title),
++    description: cleanText(o.description, MEAL_LIMITS.description, { multiline: true }),
++    portion: cleanText(o.portion, MEAL_LIMITS.portion),
++  };
++}
++
++/** Returns a safe plan, or null (which makes the app reload the bundled plan). */
++export function sanitizeCustomMealPlan(v) {
++  if (!isPlainObject(v) || !Array.isArray(v.days) || v.days.length < 1 || v.days.length > 60) return null;
++  try { if (JSON.stringify(v).length > MAX_PLAN_BYTES) return null; } catch { return null; }
++  const days = [];
++  for (const d of v.days) {
++    if (!isPlainObject(d)) return null;
++    const day = clampInt(d.day, 1, 60, NaN);
++    if (!Number.isFinite(day)) return null;
++    const entry = { day, title: cleanText(d.title, 80) || `Day ${day}`, habits: Array.isArray(d.habits) ? d.habits.slice(0, 20).map((h) => cleanText(typeof h === 'string' ? h : '', 200)).filter(Boolean) : [] };
++    for (const k of MEAL_KEYS) entry[k] = cleanMeal(d[k], k);
++    days.push(entry);
++  }
++  const strList = (a, n, len) => (Array.isArray(a) ? a.slice(0, n) : []).map((x) => (typeof x === 'string' ? cleanText(x, len) : x)).filter((x) => typeof x === 'string' ? x : isPlainObject(x));
++  return {
++    days,
++    groceryList: strList(v.groceryList, 300, 120),
++    nutritionHabits: strList(v.nutritionHabits, 50, 200),
++    dietaryInfo: typeof v.dietaryInfo === 'string' ? cleanText(v.dietaryInfo, 1500, { multiline: true }) : '',
++    disclaimer: typeof v.disclaimer === 'string' ? cleanText(v.disclaimer, 600, { multiline: true }) : '',
++  };
++}
++export const sanitizeMealPlanOrNull = (v) => (v === null ? null : sanitizeCustomMealPlan(v));
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/tests/security.test.mjs b/tests/security.test.mjs
+--- a/tests/security.test.mjs	1970-01-01 00:00:00.000000000 +0000
++++ b/tests/security.test.mjs	2026-12-08 05:23:03.386617509 +0000
+@@ -0,0 +1,121 @@
++// Run: node tests/security.test.mjs   (Node 20+)
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++
++// minimal browser globals for pinLock.js
++const store = new Map();
++globalThis.window = { isSecureContext: true, localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k), key: (i) => [...store.keys()][i], get length() { return store.size; } } };
++
++const S = await import('../src/utils/sanitize.js');
++const P = await import('../src/utils/pinLock.js');
++const { resolveDataFile } = await import('../devData.js');
++const { buildCsp, injectCsp } = await import('../csp.js');
++const { clearAllAppData } = await import('../src/utils/appData.js');
++let n = 0; const test = async (name, fn) => { await fn(); n += 1; console.log('PASS -', name); };
++const DEF = { name: '', age: '', heightCm: '', weightKg: '', focus: 'Balanced Routine', stepGoal: 6000, waterGoalMl: 2200 };
++
++// ---------------- sanitize ----------------
++await test('profile: garbage / wrong types fall back to safe defaults', () => {
++  for (const bad of [null, 'x', 5, [], { name: { a: 1 }, age: 'abc', stepGoal: 'NaN', focus: '<script>' }]) {
++    const p = S.sanitizeProfile(DEF)(bad);
++    assert.equal(typeof p.name, 'string'); assert.equal(p.age, ''); assert.equal(p.stepGoal, 6000); assert.equal(p.focus, 'Balanced Routine');
++  }
++});
++await test('profile: limits enforced (name length, caps, goals)', () => {
++  const p = S.sanitizeProfile(DEF)({ name: 'A'.repeat(500), age: '999', heightCm: '9999', weightKg: '60.55', stepGoal: 9e9, waterGoalMl: -5 });
++  assert.equal(p.name.length, 40); assert.equal(p.age, '110'); assert.equal(p.heightCm, '250'); assert.equal(p.stepGoal, 50000); assert.equal(p.waterGoalMl, 500);
++  assert.equal(p.weightKg, '60.5'); // extra decimal places are trimmed
++});
++await test('profile: keeps in-progress typing like "60." and "1"', () => {
++  assert.equal(S.sanitizeProfile(DEF)({ weightKg: '60.' }).weightKg, '60.'); assert.equal(S.sanitizeProfile(DEF)({ age: '1' }).age, '1');
++});
++await test('profile: control characters stripped from name', () => assert.equal(S.sanitizeProfile(DEF)({ name: 'A\u0000B\u001fC' }).name, 'ABC'));
++await test('reminders: bad times / labels replaced from defaults, unknown keys dropped', () => {
++  const D = { water: { label: 'Drink Water', time: '10:00', enabled: true } };
++  const r = S.sanitizeReminders(D)({ water: { label: '<img onerror=x>', time: '25:99', enabled: 'yes' }, evil: { time: '10:00' } });
++  assert.deepEqual(r, { water: { label: 'Drink Water', time: '10:00', enabled: true } });
++});
++await test('step/water logs: invalid entries dropped, numbers bounded, wrong shapes survive', () => {
++  const f = S.sanitizeEntriesByDay('steps', 100000, { sources: ['manual', 'device'] });
++  const out = f({ '2026-12-07': [{ id: 'a', steps: 500, source: 'device', timestamp: '2026-12-07T10:00:00Z' }, { steps: -4 }, { steps: 1e12 }, 'x', null, { steps: 'abc' }], 'not-a-date': [{ steps: 5 }], '2026-12-08': 'oops' });
++  assert.deepEqual(Object.keys(out), ['2026-12-07']); assert.equal(out['2026-12-07'].length, 1); assert.equal(out['2026-12-07'][0].steps, 500);
++  assert.deepEqual(f('string'), {}); assert.deepEqual(f([1]), {});
++});
++await test('logs: per-day entry cap', () => {
++  const big = Array.from({ length: 5000 }, () => ({ amount: 100 }));
++  assert.equal(S.sanitizeEntriesByDay('amount', 3000)({ '2026-12-07': big })['2026-12-07'].length, 500);
++});
++await test('yoga log / checklists / flags / theme / meal day', () => {
++  assert.deepEqual(S.sanitizeYogaByDay({ '2026-12-07': [{ poseId: 'x', poseName: 'N' }, { poseName: 'no id' }, 5] })['2026-12-07'].map((e) => e.poseId), ['x']);
++  assert.deepEqual(S.sanitizeBoolMap()({ a: 1, b: true, ['k'.repeat(300)]: true }), { a: false, b: true });
++  assert.deepEqual(S.sanitizeCompletedMeals({ 'day-1': { breakfast: true, 'x y': true }, evil: { a: true }, 'day-2': 'no' }), { 'day-1': { breakfast: true } });
++  assert.equal(S.sanitizeTheme('<b>'), 'system'); assert.equal(S.sanitizeMealDay('abc'), 1); assert.equal(S.sanitizeMealDay(9999), 60);
++});
++await test('custom meal plan: valid kept & text truncated, invalid or huge rejected', () => {
++  const meal = (t) => ({ title: t, description: 'd', portion: 'p' });
++  const plan = { days: [{ day: 1, breakfast: meal('T'.repeat(500)), lunch: meal('L'), eveningSnack: meal('S'), dinner: meal('D') }], groceryList: ['a'] };
++  const out = S.sanitizeCustomMealPlan(plan); assert.equal(out.days[0].breakfast.title.length, 80); assert.equal(out.days[0].dinner.title, 'D');
++  assert.equal(S.sanitizeCustomMealPlan({ days: 'no' }), null); assert.equal(S.sanitizeCustomMealPlan({ days: [] }), null);
++  assert.equal(S.sanitizeCustomMealPlan({ days: Array.from({ length: 61 }, (_, i) => ({ day: i + 1 })) }), null);
++  assert.equal(S.sanitizeCustomMealPlan({ ...plan, junk: 'x'.repeat(400000) }), null);
++  assert.equal(S.sanitizeMealPlanOrNull(null), null);
++});
++
++// ---------------- PIN lock ----------------
++await test('pin: weak PINs rejected', () => {
++  for (const p of ['123', '1234', '4321', '1111', '123456', '12ab', '123456789']) assert.ok(P.pinProblem(p), p);
++  assert.equal(P.pinProblem('4829'), '');
++});
++await test('pin: stored only as salted hash (PIN not in storage), correct PIN unlocks, wrong PIN does not', async () => {
++  await P.setPin('4829');
++  const raw = store.get(P.PIN_KEY); assert.ok(raw && !raw.includes('4829')); assert.ok(P.hasPin());
++  assert.deepEqual(await P.verifyPin('4829'), { ok: true });
++  const bad = await P.verifyPin('0000'); assert.equal(bad.ok, false); assert.equal(bad.remaining, 4);
++});
++await test('pin: two users with the same PIN get different salts/hashes', async () => {
++  await P.setPin('4829'); const a = JSON.parse(store.get(P.PIN_KEY)); await P.setPin('4829'); const b = JSON.parse(store.get(P.PIN_KEY));
++  assert.notEqual(a.salt, b.salt); assert.notEqual(a.hash, b.hash);
++});
++await test('pin: lockout after 5 wrong tries, grows, and even the right PIN is refused while locked', async () => {
++  await P.setPin('4829'); const t0 = 1_000_000;
++  let r; for (let i = 0; i < 5; i++) r = await P.verifyPin('0001', t0);
++  assert.equal(r.ok, false); assert.equal(r.lockedMs, 30000);
++  const during = await P.verifyPin('4829', t0 + 10_000); assert.equal(during.ok, false); assert.ok(during.lockedMs > 0);
++  const after = await P.verifyPin('0001', t0 + 31_000); assert.equal(after.lockedMs, 60000); // second lockout is longer
++  const ok = await P.verifyPin('4829', t0 + 31_000 + 61_000); assert.equal(ok.ok, true);
++  assert.equal(JSON.parse(store.get(P.PIN_KEY)).fails, 0); // reset on success
++});
++await test('pin: non-digit input never unlocks; no PIN set means no lock', async () => {
++  await P.setPin('4829'); assert.equal((await P.verifyPin("' OR 1=1")).ok, false);
++  P.removePin(); assert.equal(P.hasPin(), false); assert.deepEqual(await P.verifyPin('x'), { ok: true });
++});
++await test('pin: refuses to run in an insecure context', async () => {
++  window.isSecureContext = false; assert.equal(P.isPinLockSupported(), false); await assert.rejects(() => P.setPin('4829')); window.isSecureContext = true;
++});
++await test('clearAllAppData removes every lunaflow_ key (and the PIN) but leaves other sites’ keys', async () => {
++  store.clear(); store.set('lunaflow_profile', '{}'); store.set('lunaflow_pin_v1', '{}'); store.set('other_app', 'keep');
++  clearAllAppData(); assert.deepEqual([...store.keys()], ['other_app']);
++});
++
++// ---------------- dev data server path guard ----------------
++await test('devData: blocks traversal, encoded traversal, sibling-prefix dirs, absolute paths, NUL bytes', () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-')); const data = path.join(root, 'data'); const sib = path.join(root, 'data-secrets');
++  fs.mkdirSync(data); fs.mkdirSync(sib); fs.writeFileSync(path.join(data, 'ok.json'), '{}'); fs.writeFileSync(path.join(sib, 'secret.txt'), 's'); fs.writeFileSync(path.join(root, 'package.json'), '{}');
++  assert.equal(resolveDataFile(data, '/ok.json'), path.join(data, 'ok.json'));
++  assert.equal(resolveDataFile(data, '/ok.json?x=1'), path.join(data, 'ok.json'));
++  for (const bad of ['/../package.json', '/../data-secrets/secret.txt', '/%2e%2e/package.json', '/..%2fpackage.json', '/..\\package.json', '//etc/passwd', '/ok.json%00.png', '/%zz', '/', '/nope.json'])
++    assert.equal(resolveDataFile(data, bad), null, bad);
++});
++
++// ---------------- CSP ----------------
++await test('csp: strict policy, inline scripts only by hash, idempotent', () => {
++  const html = '<!doctype html><html><head><title>x</title><script>console.log(1)</script><script type="module" src="a.js"></script></head><body></body></html>';
++  const out = injectCsp(html); const csp = buildCsp(html);
++  assert.ok(out.includes('Content-Security-Policy')); assert.ok(csp.includes("script-src 'self' 'sha256-")); assert.ok(!csp.includes("'unsafe-eval'"));
++  assert.ok(!/script-src[^;]*unsafe-inline/.test(csp)); assert.ok(csp.includes("object-src 'none'")); assert.ok(csp.includes("connect-src 'self'"));
++  assert.equal(csp.match(/sha256-/g).length, 1); assert.equal(injectCsp(out), out);
++  assert.ok(out.indexOf('Content-Security-Policy') < out.indexOf('<script'));
++});
++console.log(`\n${n} tests passed`);
+diff -ruN -x node_modules -x .git -x dist -x '*.mp4' a/vite.config.js b/vite.config.js
+--- a/vite.config.js	2026-12-08 05:20:25.254470632 +0000
++++ b/vite.config.js	2026-12-08 05:22:18.639916869 +0000
+@@ -1,7 +1,9 @@
+-import fs from 'node:fs';
+ import path from 'node:path';
++import fs from 'node:fs';
+ import react from '@vitejs/plugin-react';
+ import { defineConfig } from 'vite';
++import { injectCsp } from './csp.js';
++import { resolveDataFile } from './devData.js';
+ 
+ /**
+  * Serves workspace `data/meal_plan_30day.json` at `/data/meal_plan_30day.json`
+@@ -13,9 +15,8 @@
+     name: 'serve-workspace-data',
+     configureServer(server) {
+       server.middlewares.use('/data', (req, res, next) => {
+-        const cleanUrl = (req.url || '/').split('?')[0];
+-        const filePath = path.join(dataDir, cleanUrl.replace(/^\/+/, ''));
+-        if (filePath.startsWith(dataDir) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
++        const filePath = resolveDataFile(dataDir, req.url);
++        if (filePath) {
+           res.setHeader('Content-Type', 'application/json; charset=utf-8');
+           fs.createReadStream(filePath).pipe(res);
+           return;
+@@ -26,7 +27,12 @@
+   };
+ }
+ 
++/** Adds a Content-Security-Policy <meta> to the production build only (the dev server needs inline HMR scripts). */
++function contentSecurityPolicyPlugin() {
++  return { name: 'inject-csp', apply: 'build', transformIndexHtml: { order: 'post', handler: injectCsp } };
++}
++
+ export default defineConfig({
+   base: './',
+-  plugins: [react(), serveWorkspaceDataPlugin()],
++  plugins: [react(), serveWorkspaceDataPlugin(), contentSecurityPolicyPlugin()],
+ });

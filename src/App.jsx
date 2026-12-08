@@ -13,6 +13,25 @@ import { useLocalStorage } from './hooks/useLocalStorage';
 import { getTodayKey, getISTHourMinute } from './utils/dateKey';
 import { fetchMealPlanFromPublic } from './utils/mealPlanLoader';
 import { sendWellnessNotification } from './utils/notifications';
+import LockScreen from './components/LockScreen';
+import { hasPin } from './utils/pinLock';
+import { clearAllAppData } from './utils/appData';
+import {
+  sanitizeProfile,
+  sanitizeReminders,
+  sanitizeEntriesByDay,
+  sanitizeYogaByDay,
+  sanitizeCompletedMeals,
+  sanitizeBoolMap,
+  sanitizeBool,
+  sanitizeTheme,
+  sanitizeMealDay,
+  sanitizeMealPlanOrNull,
+  sanitizeCustomMealPlan,
+} from './utils/sanitize';
+
+const sanitizeStepsByDay = sanitizeEntriesByDay('steps', 100000, { sources: ['manual', 'device'] });
+const sanitizeWaterByDay = sanitizeEntriesByDay('amount', 3000);
 
 const DEFAULT_PROFILE = {
   name: '',
@@ -32,27 +51,31 @@ const DEFAULT_REMINDERS = {
   bedtime: { label: 'Bedtime Wind-Down', time: '22:00', enabled: false },
 };
 
+const AUTO_LOCK_MS = 30000; // lock again after the app has been in the background this long
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [selectedYogaPose, setSelectedYogaPose] = useState(null);
   const [toast, setToast] = useState(null);
 
-  const [profile, setProfile] = useLocalStorage('lunaflow_profile', DEFAULT_PROFILE);
-  const [reminders, setReminders] = useLocalStorage('lunaflow_reminders', DEFAULT_REMINDERS);
-  const [stepsByDay, setStepsByDay] = useLocalStorage('lunaflow_steps_by_day', {});
-  const [waterByDay, setWaterByDay] = useLocalStorage('lunaflow_water_by_day', {});
-  const [yogaByDay, setYogaByDay] = useLocalStorage('lunaflow_yoga_by_day', {});
-  const [completedMeals, setCompletedMeals] = useLocalStorage('lunaflow_completed_meals', {});
-  const [checkedGroceries, setCheckedGroceries] = useLocalStorage('lunaflow_groceries', {});
-  const [checkedHabits, setCheckedHabits] = useLocalStorage('lunaflow_meal_habits', {});
-  const [selectedMealDay, setSelectedMealDay] = useLocalStorage('lunaflow_selected_meal_day', 1);
-  const [customMealPlan, setCustomMealPlan] = useLocalStorage('lunaflow_custom_meal_plan', null);
-  const [isLoggedIn, setIsLoggedIn] = useLocalStorage('lunaflow_logged_in', false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage('lunaflow_sidebar_collapsed', false);
-  const [theme, setTheme] = useLocalStorage('lunaflow_theme_mode', 'system');
+  const [profile, setProfile] = useLocalStorage('lunaflow_profile', DEFAULT_PROFILE, sanitizeProfile(DEFAULT_PROFILE));
+  const [reminders, setReminders] = useLocalStorage('lunaflow_reminders', DEFAULT_REMINDERS, sanitizeReminders(DEFAULT_REMINDERS));
+  const [stepsByDay, setStepsByDay] = useLocalStorage('lunaflow_steps_by_day', {}, sanitizeStepsByDay);
+  const [waterByDay, setWaterByDay] = useLocalStorage('lunaflow_water_by_day', {}, sanitizeWaterByDay);
+  const [yogaByDay, setYogaByDay] = useLocalStorage('lunaflow_yoga_by_day', {}, sanitizeYogaByDay);
+  const [completedMeals, setCompletedMeals] = useLocalStorage('lunaflow_completed_meals', {}, sanitizeCompletedMeals);
+  const [checkedGroceries, setCheckedGroceries] = useLocalStorage('lunaflow_groceries', {}, sanitizeBoolMap());
+  const [checkedHabits, setCheckedHabits] = useLocalStorage('lunaflow_meal_habits', {}, sanitizeBoolMap());
+  const [selectedMealDay, setSelectedMealDay] = useLocalStorage('lunaflow_selected_meal_day', 1, sanitizeMealDay);
+  const [customMealPlan, setCustomMealPlan] = useLocalStorage('lunaflow_custom_meal_plan', null, sanitizeMealPlanOrNull);
+  const [isLoggedIn, setIsLoggedIn] = useLocalStorage('lunaflow_logged_in', false, sanitizeBool(false));
+  const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage('lunaflow_sidebar_collapsed', false, sanitizeBool(false));
+  const [theme, setTheme] = useLocalStorage('lunaflow_theme_mode', 'system', sanitizeTheme);
 
   const [mealPlan, setMealPlan] = useState(customMealPlan);
   const [mealPlanError, setMealPlanError] = useState('');
+  const [locked, setLocked] = useState(hasPin);
+  const [pinEnabled, setPinEnabled] = useState(hasPin);
 
   const todayKey = getTodayKey();
 
@@ -106,6 +129,22 @@ export default function App() {
     const t = window.setTimeout(() => setToast(null), 5000);
     return () => window.clearTimeout(t);
   }, [toast]);
+
+  // Re-lock after the app has been in the background for a while
+  useEffect(() => {
+    if (!pinEnabled) return undefined;
+    let hiddenAt = null;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+      } else if (hiddenAt !== null) {
+        if (Date.now() - hiddenAt >= AUTO_LOCK_MS) setLocked(true);
+        hiddenAt = null;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [pinEnabled]);
 
   // Check scheduled reminders once per minute while app is open
   useEffect(() => {
@@ -248,12 +287,13 @@ export default function App() {
     (dayNumber, mealKey, updatedMeal) => {
       setMealPlan((prev) => {
         if (!prev?.days) return prev;
-        const nextPlan = {
+        const nextPlan = sanitizeCustomMealPlan({
           ...prev,
           days: prev.days.map((d) =>
             d.day === dayNumber ? { ...d, [mealKey]: updatedMeal } : d
           ),
-        };
+        });
+        if (!nextPlan) return prev;
         setCustomMealPlan(nextPlan);
         return nextPlan;
       });
@@ -296,18 +336,9 @@ export default function App() {
   );
 
   const handleResetAllData = () => {
-    setProfile(DEFAULT_PROFILE);
-    setReminders(DEFAULT_REMINDERS);
-    setStepsByDay({});
-    setWaterByDay({});
-    setYogaByDay({});
-    setCompletedMeals({});
-    setCheckedGroceries({});
-    setCheckedHabits({});
-    setSelectedMealDay(1);
-    setCustomMealPlan(null);
-    setIsLoggedIn(false);
-    setToast({ id: Date.now(), title: 'Data Reset', body: 'All local wellness logs cleared.' });
+    // Remove every stored key (profile, logs, PIN...) rather than overwriting with defaults, then restart clean.
+    clearAllAppData();
+    window.location.reload();
   };
 
   const handleNavigate = (tab) => {
@@ -317,6 +348,18 @@ export default function App() {
   };
 
   const completedPosesToday = todayYogaSessions.map((s) => s.poseId);
+
+  if (locked) {
+    return (
+      <div className="ios-layout">
+        <div className="app-shell">
+          <main>
+            <LockScreen onUnlock={() => setLocked(false)} />
+          </main>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ios-layout">
@@ -477,6 +520,7 @@ export default function App() {
             }
             onLocalLogout={() => setIsLoggedIn(false)}
             onResetAllData={handleResetAllData}
+            onAppLockChanged={setPinEnabled}
           />
         ) : null}
       </main>

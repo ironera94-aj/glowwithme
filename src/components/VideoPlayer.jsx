@@ -1,6 +1,9 @@
 import { useRef, useState, useEffect } from 'react';
 import { Play, RotateCcw, Film, RefreshCw, Maximize2, Upload } from 'lucide-react';
 
+const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
+const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm'];
+
 export default function VideoPlayer({ src, title, durationLabel = '~10s demonstration clip' }) {
   const containerRef = useRef(null);
   const videoRef = useRef(null);
@@ -12,6 +15,7 @@ export default function VideoPlayer({ src, title, durationLabel = '~10s demonstr
   const [measuredSeconds, setMeasuredSeconds] = useState(null);
   const [customVideoUrl, setCustomVideoUrl] = useState(null);
   const [customVideoName, setCustomVideoName] = useState('');
+  const [uploadError, setUploadError] = useState('');
 
   useEffect(() => {
     return () => {
@@ -54,7 +58,17 @@ export default function VideoPlayer({ src, title, durationLabel = '~10s demonstr
 
   const handleUploadVideo = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (!ALLOWED_VIDEO_TYPES.includes(file.type)) {
+      setUploadError('Please choose an MP4 or WebM video.');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setUploadError('That video is larger than 300 MB.');
+      return;
+    }
+    setUploadError('');
     if (customVideoUrl) {
       URL.revokeObjectURL(customVideoUrl);
     }
@@ -112,10 +126,16 @@ export default function VideoPlayer({ src, title, durationLabel = '~10s demonstr
       <input
         ref={fileInputRef}
         type="file"
-        accept="video/mp4,video/webm,video/*"
+        accept="video/mp4,video/webm"
         style={{ display: 'none' }}
         onChange={handleUploadVideo}
       />
+
+      {uploadError ? (
+        <p className="muted-note" role="alert" style={{ padding: '4px 8px' }}>
+          {uploadError}
+        </p>
+      ) : null}
 
       <div className="video-meta-bar" style={{ flexWrap: 'wrap' }}>
         <div className="row-center" style={{ gap: 6 }}>

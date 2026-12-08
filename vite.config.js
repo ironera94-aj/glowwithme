@@ -1,7 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
+import fs from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { injectCsp } from './csp.js';
+import { resolveDataFile } from './devData.js';
 
 /**
  * Serves workspace `data/meal_plan_30day.json` at `/data/meal_plan_30day.json`
@@ -13,9 +15,8 @@ function serveWorkspaceDataPlugin() {
     name: 'serve-workspace-data',
     configureServer(server) {
       server.middlewares.use('/data', (req, res, next) => {
-        const cleanUrl = (req.url || '/').split('?')[0];
-        const filePath = path.join(dataDir, cleanUrl.replace(/^\/+/, ''));
-        if (filePath.startsWith(dataDir) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+        const filePath = resolveDataFile(dataDir, req.url);
+        if (filePath) {
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
           fs.createReadStream(filePath).pipe(res);
           return;
@@ -26,7 +27,12 @@ function serveWorkspaceDataPlugin() {
   };
 }
 
+/** Adds a Content-Security-Policy <meta> to the production build only (the dev server needs inline HMR scripts). */
+function contentSecurityPolicyPlugin() {
+  return { name: 'inject-csp', apply: 'build', transformIndexHtml: { order: 'post', handler: injectCsp } };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react(), serveWorkspaceDataPlugin()],
+  plugins: [react(), serveWorkspaceDataPlugin(), contentSecurityPolicyPlugin()],
 });

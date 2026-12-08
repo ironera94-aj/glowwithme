@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bell, ShieldCheck, Trash2, Check, LogOut, Sun, Moon, Monitor } from 'lucide-react';
 import { IOSSegmentedControl, IOSSwitch } from '../components/IOSPrimitives';
+import AppLockSettings from '../components/AppLockSettings';
 import {
   getNotificationPermission,
   requestNotificationPermission,
@@ -16,6 +17,7 @@ export default function Profile({
   onTestReminder,
   onLocalLogout,
   onResetAllData,
+  onAppLockChanged,
 }) {
   const [permStatus, setPermStatus] = useState(getNotificationPermission);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -51,6 +53,8 @@ export default function Profile({
             type="text"
             className="input-glass"
             placeholder="Your name"
+            maxLength={40}
+            autoComplete="off"
             value={profile.name}
             onChange={(e) => onUpdateProfile({ name: e.target.value })}
           />
@@ -250,6 +254,8 @@ export default function Profile({
           ))}
         </div>
       </section>
+
+      <AppLockSettings onChanged={onAppLockChanged} />
 
       {/* Privacy & Data Reset */}
       <section className="glass-card stack-md">
