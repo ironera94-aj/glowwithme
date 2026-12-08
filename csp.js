@@ -11,7 +11,7 @@ export function buildCsp(html) {
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob:",
     "media-src 'self' blob:",
-    "connect-src 'self'",
+    "connect-src 'self' https: wss: http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

@@ -73,41 +73,58 @@ export default function BloomAIChat({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, loadingReply]);
 
+  const requireToken = async () => {
+    if (token) return token;
+    const tok = await ensureUserChatSession(profileName || 'Wellness Guest');
+    setToken(tok);
+    return tok;
+  };
+
   const handleSelectConv = async (conv) => {
     setActiveConv(conv);
     setErrorMsg('');
-    if (!token) return;
-    const data = await apiFetch(`/api/ai/conversations/${encodeURIComponent(conv.id)}/messages`, {
-      token,
-    });
-    setMessages(data.messages || []);
+    try {
+      const activeToken = await requireToken();
+      const data = await apiFetch(`/api/ai/conversations/${encodeURIComponent(conv.id)}/messages`, {
+        token: activeToken,
+      });
+      setMessages(data.messages || []);
+    } catch (err) {
+      setErrorMsg(err.message || 'Unable to load conversation.');
+    }
   };
 
   const handleNewConv = async () => {
-    if (!token) return;
-    const data = await apiFetch('/api/ai/conversations', {
-      method: 'POST',
-      token,
-      body: { title: `Bloom AI (${conversations.length + 1})` },
-    });
-    setConversations((prev) => [data.conversation, ...prev]);
-    setActiveConv(data.conversation);
-    setMessages([]);
+    setErrorMsg('');
+    try {
+      const activeToken = await requireToken();
+      const data = await apiFetch('/api/ai/conversations', {
+        method: 'POST',
+        token: activeToken,
+        body: { title: `Bloom AI (${conversations.length + 1})` },
+      });
+      setConversations((prev) => [data.conversation, ...prev]);
+      setActiveConv(data.conversation);
+      setMessages([]);
+    } catch (err) {
+      setErrorMsg(err.message || 'Unable to start a new Bloom AI chat.');
+    }
   };
 
   const sendPrompt = async (text) => {
     const trimmed = String(text || '').trim();
-    if (!trimmed || !token || loadingReply) return;
+    if (!trimmed || loadingReply) return;
     setErrorMsg('');
     setDraft('');
     setLoadingReply(true);
 
     try {
+      const activeToken = await requireToken();
       let targetConv = activeConv;
       if (!targetConv) {
         const created = await apiFetch('/api/ai/conversations', {
           method: 'POST',
-          token,
+          token: activeToken,
           body: { title: trimmed.slice(0, 40) },
         });
         targetConv = created.conversation;
@@ -119,7 +136,8 @@ export default function BloomAIChat({
         `/api/ai/conversations/${encodeURIComponent(targetConv.id)}/messages`,
         {
           method: 'POST',
-          token,
+          token: activeToken,
+          timeoutMs: 25000,
           body: {
             content: trimmed,
             consentGranted: consentPersonalContext,
@@ -130,51 +148,67 @@ export default function BloomAIChat({
 
       setMessages((prev) => [...prev, data.userMessage, data.assistantMessage]);
     } catch (err) {
-      setErrorMsg(err.message || 'Bloom AI failed to respond.');
+      setErrorMsg(
+        err.message ||
+          'Bloom AI server is not connected. Please start the backend or configure your server URL.'
+      );
     } finally {
       setLoadingReply(false);
     }
   };
 
   const handleClear = async () => {
-    if (!activeConv || !token) return;
-    await apiFetch(`/api/ai/conversations/${encodeURIComponent(activeConv.id)}/messages`, {
-      method: 'DELETE',
-      token,
-    });
-    setMessages([]);
+    if (!activeConv) return;
+    try {
+      const activeToken = await requireToken();
+      await apiFetch(`/api/ai/conversations/${encodeURIComponent(activeConv.id)}/messages`, {
+        method: 'DELETE',
+        token: activeToken,
+      });
+      setMessages([]);
+    } catch (err) {
+      setErrorMsg(err.message || 'Unable to clear messages.');
+    }
   };
 
   const handleDeleteConv = async (convId) => {
-    if (!token) return;
-    await apiFetch(`/api/ai/conversations/${encodeURIComponent(convId)}`, {
-      method: 'DELETE',
-      token,
-    });
-    const remaining = conversations.filter((c) => c.id !== convId);
-    setConversations(remaining);
-    if (activeConv?.id === convId) {
-      setActiveConv(remaining[0] || null);
-      if (remaining[0]) {
-        const data = await apiFetch(
-          `/api/ai/conversations/${encodeURIComponent(remaining[0].id)}/messages`,
-          { token }
-        );
-        setMessages(data.messages || []);
-      } else {
-        setMessages([]);
+    try {
+      const activeToken = await requireToken();
+      await apiFetch(`/api/ai/conversations/${encodeURIComponent(convId)}`, {
+        method: 'DELETE',
+        token: activeToken,
+      });
+      const remaining = conversations.filter((c) => c.id !== convId);
+      setConversations(remaining);
+      if (activeConv?.id === convId) {
+        setActiveConv(remaining[0] || null);
+        if (remaining[0]) {
+          const data = await apiFetch(
+            `/api/ai/conversations/${encodeURIComponent(remaining[0].id)}/messages`,
+            { token: activeToken }
+          );
+          setMessages(data.messages || []);
+        } else {
+          setMessages([]);
+        }
       }
+    } catch (err) {
+      setErrorMsg(err.message || 'Unable to delete conversation.');
     }
   };
 
   const handleFeedback = async (msgId, feedback) => {
-    if (!token) return;
-    await apiFetch(`/api/ai/messages/${encodeURIComponent(msgId)}/feedback`, {
-      method: 'POST',
-      token,
-      body: { feedback },
-    });
-    setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, feedback } : m)));
+    try {
+      const activeToken = await requireToken();
+      await apiFetch(`/api/ai/messages/${encodeURIComponent(msgId)}/feedback`, {
+        method: 'POST',
+        token: activeToken,
+        body: { feedback },
+      });
+      setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, feedback } : m)));
+    } catch (err) {
+      setErrorMsg(err.message || 'Unable to submit feedback.');
+    }
   };
 
   const lastUserPrompt = [...messages].reverse().find((m) => m.sender_role === 'user')?.message_content;
@@ -377,6 +411,22 @@ export default function BloomAIChat({
             {loadingReply ? <div className="typing-dots">Bloom AI is thinking...</div> : null}
             <div ref={bottomRef} />
           </div>
+
+          {errorMsg ? (
+            <div
+              role="alert"
+              style={{
+                padding: '8px 12px',
+                borderRadius: 12,
+                background: 'rgba(217, 79, 108, 0.1)',
+                color: 'var(--danger-text)',
+                fontSize: '0.78rem',
+                fontWeight: 500,
+              }}
+            >
+              {errorMsg}
+            </div>
+          ) : null}
 
           <form
             className="chat-composer"

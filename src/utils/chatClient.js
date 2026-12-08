@@ -1,6 +1,32 @@
 const USER_TOKEN_KEY = 'lunaflow_chat_user_token';
 const USER_ID_KEY = 'lunaflow_chat_user_id';
 const ADMIN_TOKEN_KEY = 'lunaflow_chat_admin_token';
+const API_BASE_KEY = 'lunaflow_api_base_url';
+const REQUEST_TIMEOUT_MS = 8000;
+const MAX_WS_RETRIES = 3;
+
+export function getApiBaseUrl() {
+  try {
+    const stored = window.localStorage.getItem(API_BASE_KEY) || '';
+    const envUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '';
+    return String(stored || envUrl).trim().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+export function setApiBaseUrl(url) {
+  try {
+    const clean = String(url || '').trim().replace(/\/+$/, '');
+    if (clean) {
+      window.localStorage.setItem(API_BASE_KEY, clean);
+    } else {
+      window.localStorage.removeItem(API_BASE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
 
 export function getStoredUserToken() {
   try {
@@ -28,16 +54,35 @@ export function clearChatSessionTokens() {
   }
 }
 
-export async function apiFetch(path, { method = 'GET', body, token } = {}) {
+export async function apiFetch(path, { method = 'GET', body, token, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(path, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  const baseUrl = getApiBaseUrl();
+  const targetUrl = path.startsWith('/') && baseUrl ? `${baseUrl}${path}` : path;
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+
+  let res;
+  try {
+    res = await fetch(targetUrl, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    const isTimeout = err?.name === 'AbortError';
+    throw new Error(
+      isTimeout
+        ? 'Server request timed out. Please check your connection or backend URL.'
+        : 'Unable to reach the GlowWithMe server. Check your connection or backend URL.'
+    );
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -105,16 +150,28 @@ export function clearAdminToken() {
 
 export function connectChatWebSocket(token, { onEvent, onStatusChange } = {}) {
   if (!token || typeof window === 'undefined') return null;
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const wsUrl = `${proto}//${window.location.host}/ws/chat?token=${encodeURIComponent(token)}`;
+  const baseUrl = getApiBaseUrl();
+  let wsUrl = '';
+  if (baseUrl) {
+    const wsBase = baseUrl.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
+    wsUrl = `${wsBase}/ws/chat?token=${encodeURIComponent(token)}`;
+  } else {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    wsUrl = `${proto}//${window.location.host}/ws/chat?token=${encodeURIComponent(token)}`;
+  }
+
   let ws = null;
   let closedByCaller = false;
   let reconnectTimer = null;
+  let failedAttempts = 0;
 
   const connect = () => {
     if (closedByCaller) return;
     ws = new WebSocket(wsUrl);
-    ws.onopen = () => onStatusChange?.('connected');
+    ws.onopen = () => {
+      failedAttempts = 0;
+      onStatusChange?.('connected');
+    };
     ws.onmessage = (evt) => {
       try {
         onEvent?.(JSON.parse(evt.data));
@@ -124,7 +181,8 @@ export function connectChatWebSocket(token, { onEvent, onStatusChange } = {}) {
     };
     ws.onclose = () => {
       onStatusChange?.('disconnected');
-      if (!closedByCaller) {
+      if (!closedByCaller && failedAttempts < MAX_WS_RETRIES) {
+        failedAttempts += 1;
         reconnectTimer = window.setTimeout(connect, 3000);
       }
     };

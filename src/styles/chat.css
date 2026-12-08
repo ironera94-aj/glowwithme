@@ -29,6 +29,9 @@
   height: min(68dvh, 620px);
   padding: 0;
   overflow: hidden;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--surface-solid);
 }
 
 .chat-thread-header {
@@ -44,6 +47,8 @@
 .chat-messages-scroll {
   flex: 1;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;

@@ -105,9 +105,13 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
         }
         if (evt.type === 'message:new' && evt.message) {
           if (evt.conversationId === activeConvIdRef.current) {
-            setMessages((prev) =>
-              prev.some((m) => m.id === evt.message.id) ? prev : [...prev, evt.message]
-            );
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === evt.message.id)) return prev;
+              if (evt.message.client_msg_id && prev.some((m) => m.id === evt.message.client_msg_id)) {
+                return prev.map((m) => (m.id === evt.message.client_msg_id ? evt.message : m));
+              }
+              return [...prev, evt.message];
+            });
             setAdminTyping(false);
           } else {
             setUnreadMap((prev) => ({
@@ -144,26 +148,27 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
   };
 
   const handleStartNew = async () => {
-    if (!token) return;
     setErrorMsg('');
     try {
+      const activeToken = token || (await ensureUserChatSession(profileName || 'Wellness Guest'));
+      if (!token) setToken(activeToken);
       const data = await apiFetch('/api/support/conversations', {
         method: 'POST',
-        token,
+        token: activeToken,
         body: {},
       });
       setConversations((prev) => [data.conversation, ...prev]);
       setActiveConv(data.conversation);
       setMessages([]);
     } catch (err) {
-      setErrorMsg(err.message);
+      setErrorMsg(err.message || 'Unable to reach support server.');
     }
   };
 
   const handleSend = async (e) => {
     e.preventDefault();
     const text = draft.trim();
-    if (!text || !token) return;
+    if (!text) return;
     setErrorMsg('');
     setDraft('');
 
@@ -178,11 +183,13 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
     setMessages((prev) => [...prev, optimistic]);
 
     try {
+      const activeToken = token || (await ensureUserChatSession(profileName || 'Wellness Guest'));
+      if (!token) setToken(activeToken);
       let targetConv = activeConv;
       if (!targetConv) {
         const created = await apiFetch('/api/support/conversations', {
           method: 'POST',
-          token,
+          token: activeToken,
           body: { message: text, clientMsgId },
         });
         targetConv = created.conversation;
@@ -196,12 +203,16 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
 
       const data = await apiFetch(`/api/support/conversations/${encodeURIComponent(targetConv.id)}/messages`, {
         method: 'POST',
-        token,
+        token: activeToken,
         body: { content: text, clientMsgId },
       });
-      setMessages((prev) =>
-        prev.map((m) => (m.id === clientMsgId ? data.message : m))
-      );
+      setMessages((prev) => {
+        const withoutDup = prev.filter((m) => m.id !== data.message.id);
+        const replaced = withoutDup.map((m) => (m.id === clientMsgId ? data.message : m));
+        return replaced.some((m) => m.id === data.message.id)
+          ? replaced
+          : [...replaced, data.message];
+      });
       wsRef.current?.send({ type: 'typing', conversationId: targetConv.id, isTyping: false });
     } catch (err) {
       setMessages((prev) =>
