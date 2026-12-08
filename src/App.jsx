@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Bell, X, Smartphone, Maximize2 } from 'lucide-react';
+import { Bell, X } from 'lucide-react';
 import BottomNavigation from './components/BottomNavigation';
 import { BrandLogoMark } from './components/WellnessIllustrations';
 import Home from './pages/Home';
@@ -47,7 +47,6 @@ export default function App() {
   const [checkedHabits, setCheckedHabits] = useLocalStorage('lunaflow_meal_habits', {});
   const [selectedMealDay, setSelectedMealDay] = useLocalStorage('lunaflow_selected_meal_day', 1);
   const [customMealPlan, setCustomMealPlan] = useLocalStorage('lunaflow_custom_meal_plan', null);
-  const [viewMode, setViewMode] = useLocalStorage('lunaflow_view_mode', 'mobile');
   const [isLoggedIn, setIsLoggedIn] = useLocalStorage('lunaflow_logged_in', false);
   const [theme, setTheme] = useLocalStorage('lunaflow_theme_mode', 'system');
 
@@ -330,7 +329,7 @@ export default function App() {
   const completedPosesToday = todayYogaSessions.map((s) => s.poseId);
 
   return (
-    <div className={`app-shell ${viewMode === 'fullscreen' ? 'fullscreen-view' : ''}`}>
+    <div className="app-shell">
       <div className="view-mode-bar">
         <div className="row-center" style={{ gap: 8 }}>
           <BrandLogoMark size={26} />
@@ -342,22 +341,6 @@ export default function App() {
               Bloom into balance.
             </div>
           </div>
-        </div>
-        <div className="view-mode-toggle" role="group" aria-label="Layout view mode">
-          <button
-            type="button"
-            className={`view-mode-btn ${viewMode === 'mobile' ? 'active' : ''}`}
-            onClick={() => setViewMode('mobile')}
-          >
-            <Smartphone size={12} /> Mobile View
-          </button>
-          <button
-            type="button"
-            className={`view-mode-btn ${viewMode === 'fullscreen' ? 'active' : ''}`}
-            onClick={() => setViewMode('fullscreen')}
-          >
-            <Maximize2 size={12} /> Full Screen
-          </button>
         </div>
       </div>
 
