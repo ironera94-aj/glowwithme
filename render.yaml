@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: glowwithme-chat-server
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node server/index.js
+    healthCheckPath: /api/support/status
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: ADMIN_ACCESS_CODE
+        sync: false
+      - key: ALLOWED_ORIGIN
+        value: https://ironera94-aj.github.io,https://localhost,http://localhost,capacitor://localhost,http://localhost:5174

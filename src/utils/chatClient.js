@@ -86,7 +86,11 @@ export async function apiFetch(path, { method = 'GET', body, token, timeoutMs = 
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || `Request failed (${res.status})`);
+    const fallbackMsg =
+      res.status === 404
+        ? 'Chat backend server is not connected. Open Support Center → Configure Server URL or run the server locally.'
+        : `Request failed (${res.status})`;
+    const err = new Error(data.error || fallbackMsg);
     err.status = res.status;
     err.code = data.code;
     throw err;
