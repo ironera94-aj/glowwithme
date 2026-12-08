@@ -19,6 +19,7 @@ import BloomAIChat from './pages/BloomAIChat';
 import AdminSupportDashboard from './pages/AdminSupportDashboard';
 import { clearChatSessionTokens, logoutSessionTokens } from './utils/chatClient';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useAccelerometerSteps } from './hooks/useAccelerometerSteps';
 import { getTodayKey, getISTHourMinute } from './utils/dateKey';
 import { fetchMealPlanFromPublic } from './utils/mealPlanLoader';
 import { sendWellnessNotification } from './utils/notifications';
@@ -218,18 +219,44 @@ export default function App() {
   ).length;
 
   const handleAddSteps = useCallback(
-    (steps, source = 'manual') => {
+    (steps, source = 'device') => {
       setStepsByDay((prev) => {
         const current = prev[todayKey] || [];
-        const nextList = [
-          {
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            steps,
-            source,
-            timestamp: new Date().toISOString(),
-          },
-          ...current,
-        ];
+        let nextList;
+        if (source === 'device') {
+          const existingIdx = current.findIndex((e) => e.source === 'device');
+          if (existingIdx >= 0) {
+            nextList = current.map((e, idx) =>
+              idx === existingIdx
+                ? {
+                    ...e,
+                    steps: Number(e.steps || 0) + steps,
+                    timestamp: new Date().toISOString(),
+                  }
+                : e
+            );
+          } else {
+            nextList = [
+              {
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                steps,
+                source: 'device',
+                timestamp: new Date().toISOString(),
+              },
+              ...current,
+            ];
+          }
+        } else {
+          nextList = [
+            {
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              steps,
+              source,
+              timestamp: new Date().toISOString(),
+            },
+            ...current,
+          ];
+        }
         const newTotal = nextList.reduce((s, e) => s + Number(e.steps || 0), 0);
         const prevTotal = current.reduce((s, e) => s + Number(e.steps || 0), 0);
         if (prevTotal < profile.stepGoal && newTotal >= profile.stepGoal) {
@@ -244,6 +271,11 @@ export default function App() {
     },
     [todayKey, profile.stepGoal, setStepsByDay]
   );
+
+  const accelerometer = useAccelerometerSteps({
+    enabled: Boolean(isLoggedIn && !locked),
+    onStep: () => handleAddSteps(1, 'device'),
+  });
 
   const handleAddWater = useCallback(
     (amount) => {
@@ -744,6 +776,8 @@ export default function App() {
             reminders={reminders}
             onAddSteps={handleAddSteps}
             onUpdateStepGoal={(nextGoal) => handleUpdateProfile({ stepGoal: nextGoal })}
+            accelerometerStatus={accelerometer.status}
+            onRequestAccelerometer={accelerometer.requestPermission}
             onAddWater={handleAddWater}
             onEditWaterEntry={handleEditWaterEntry}
             onRemoveWaterEntry={handleRemoveWaterEntry}

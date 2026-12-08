@@ -17,6 +17,8 @@ export default function Activity({
   reminders,
   onAddSteps,
   onUpdateStepGoal,
+  accelerometerStatus,
+  onRequestAccelerometer,
   onAddWater,
   onEditWaterEntry,
   onRemoveWaterEntry,
@@ -72,6 +74,8 @@ export default function Activity({
         entries={todayStepsEntries}
         onAddSteps={onAddSteps}
         onUpdateStepGoal={onUpdateStepGoal}
+        accelerometerStatus={accelerometerStatus}
+        onRequestAccelerometer={onRequestAccelerometer}
       />
 
       <WaterTracker
