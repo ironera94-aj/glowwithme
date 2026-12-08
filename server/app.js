@@ -69,7 +69,10 @@ export function createChatServer({
   dbPath,
   geminiFn = generateBloomAIReply,
   adminAccessCode = process.env.ADMIN_ACCESS_CODE || '',
-  allowedOrigins = (process.env.ALLOWED_ORIGIN || 'http://localhost:5173,http://localhost:5174')
+  allowedOrigins = (
+    process.env.ALLOWED_ORIGIN ||
+    'http://localhost:5173,http://localhost:5174,https://localhost,http://localhost,capacitor://localhost'
+  )
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),

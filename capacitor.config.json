@@ -3,6 +3,6 @@
   "appName": "GlowWithMe",
   "webDir": "dist",
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": true
   }
 }

@@ -1,7 +1,14 @@
-import { useState, useEffect } from 'react';
-import { Headset, Sparkles, Shield, ArrowRight } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Headset, Sparkles, Shield, ArrowRight, Wifi } from 'lucide-react';
 import { IOSGlassCard } from '../components/IOSPrimitives';
-import { apiFetch, ensureUserChatSession, signInAdmin } from '../utils/chatClient';
+import {
+  apiFetch,
+  ensureUserChatSession,
+  signInAdmin,
+  getApiBaseUrl,
+  setApiBaseUrl,
+  clearChatSessionTokens,
+} from '../utils/chatClient';
 
 export default function SupportCenter({
   profileName,
@@ -21,6 +28,31 @@ export default function SupportCenter({
   const [adminCode, setAdminCode] = useState('');
   const [adminError, setAdminError] = useState('');
   const [adminBusy, setAdminBusy] = useState(false);
+  const [serverUrlInput, setServerUrlInput] = useState(() => getApiBaseUrl());
+  const [showServerConfig, setShowServerConfig] = useState(false);
+
+  const checkServerAndSession = useCallback(async () => {
+    setStatus((prev) => ({ ...prev, loading: true }));
+    try {
+      const s = await apiFetch('/api/support/status');
+      setStatus({ ...s, loading: false, serverReachable: true });
+
+      const token = await ensureUserChatSession(profileName || 'Wellness Guest');
+      const list = await apiFetch('/api/support/conversations', { token });
+      const open = (list.conversations || []).find((c) => c.status !== 'closed') || null;
+      setOpenConversation(open);
+    } catch {
+      setStatus((prev) => ({ ...prev, loading: false, serverReachable: false }));
+    }
+  }, [profileName]);
+
+  const handleSaveServerUrl = async (e) => {
+    e.preventDefault();
+    setApiBaseUrl(serverUrlInput);
+    clearChatSessionTokens();
+    setOpenConversation(null);
+    await checkServerAndSession();
+  };
 
   const handleInlineAdminLogin = async (e) => {
     e.preventDefault();
@@ -80,10 +112,46 @@ export default function SupportCenter({
           wellness guidance with Bloom AI.
         </p>
         {!status.loading && !status.serverReachable ? (
-          <p className="muted-note" style={{ color: 'var(--danger-text)' }}>
-            Chat backend server is currently offline. Start it with <code>npm run server</code> to
-            use live Human Support and Bloom AI.
-          </p>
+          <div className="stack-sm">
+            <p className="muted-note" style={{ color: 'var(--danger-text)' }}>
+              Chat backend server is offline or unreachable. Start it on your desktop with{' '}
+              <code>npm run server</code>, or set your desktop server URL below for mobile APK use.
+            </p>
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ alignSelf: 'flex-start' }}
+              onClick={() => setShowServerConfig((v) => !v)}
+            >
+              <Wifi size={14} /> {showServerConfig ? 'Hide Server URL' : 'Configure Server URL'}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="btn-ghost"
+            style={{ alignSelf: 'flex-start', paddingLeft: 0 }}
+            onClick={() => setShowServerConfig((v) => !v)}
+          >
+            <Wifi size={13} />{' '}
+            {getApiBaseUrl() ? `Server: ${getApiBaseUrl()}` : 'Configure Mobile Server URL'}
+          </button>
+        )}
+
+        {showServerConfig ? (
+          <form onSubmit={handleSaveServerUrl} className="row-center" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <input
+              type="url"
+              className="input-glass"
+              style={{ flex: 1, minWidth: 210 }}
+              placeholder="http://192.168.x.x:8787"
+              value={serverUrlInput}
+              onChange={(e) => setServerUrlInput(e.target.value)}
+            />
+            <button type="submit" className="btn-primary">
+              Connect
+            </button>
+          </form>
         ) : null}
       </IOSGlassCard>
 

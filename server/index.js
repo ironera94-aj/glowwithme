@@ -6,8 +6,9 @@ if (fs.existsSync('.env') && typeof process.loadEnvFile === 'function') {
 }
 
 const PORT = Number(process.env.CHAT_SERVER_PORT || 8787);
+const HOST = process.env.CHAT_SERVER_HOST || '0.0.0.0';
 const { server } = createChatServer();
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`GlowWithMe Dual Chat server listening on http://127.0.0.1:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`GlowWithMe Dual Chat server listening on http://${HOST}:${PORT}`);
 });
