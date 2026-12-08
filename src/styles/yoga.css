@@ -4,8 +4,10 @@
   gap: 12px;
 }
 
-.app-shell.fullscreen-view .yoga-grid {
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+@media (min-width: 640px) {
+  .yoga-grid {
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  }
 }
 
 .yoga-card {

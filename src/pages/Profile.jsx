@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Bell, ShieldCheck, Trash2, Check, LogOut, Sun, Moon, Monitor } from 'lucide-react';
+import { IOSSegmentedControl, IOSSwitch } from '../components/IOSPrimitives';
 import {
   getNotificationPermission,
   requestNotificationPermission,
@@ -176,32 +177,16 @@ export default function Profile({
           </span>
         </div>
 
-        <div className="tabs-pill-bar">
-          <button
-            type="button"
-            className={`tab-pill ${theme === 'light' ? 'active' : ''}`}
-            onClick={() => onChangeTheme('light')}
-          >
-            <Sun size={13} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-            Light
-          </button>
-          <button
-            type="button"
-            className={`tab-pill ${theme === 'dark' ? 'active' : ''}`}
-            onClick={() => onChangeTheme('dark')}
-          >
-            <Moon size={13} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-            Dark
-          </button>
-          <button
-            type="button"
-            className={`tab-pill ${theme === 'system' ? 'active' : ''}`}
-            onClick={() => onChangeTheme('system')}
-          >
-            <Monitor size={13} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-            System
-          </button>
-        </div>
+        <IOSSegmentedControl
+          ariaLabel="Theme appearance"
+          value={theme}
+          onChange={onChangeTheme}
+          options={[
+            { value: 'light', label: 'Light', icon: <Sun size={13} /> },
+            { value: 'dark', label: 'Dark', icon: <Moon size={13} /> },
+            { value: 'system', label: 'System', icon: <Monitor size={13} /> },
+          ]}
+        />
       </section>
 
       {/* Configurable Reminders */}
@@ -256,15 +241,11 @@ export default function Profile({
                 />
               </div>
 
-              <button
-                type="button"
-                role="switch"
-                aria-checked={cfg.enabled}
-                className={`toggle-switch ${cfg.enabled ? 'on' : ''}`}
-                onClick={() => onUpdateReminder(key, { enabled: !cfg.enabled })}
-              >
-                <span className="toggle-knob" />
-              </button>
+              <IOSSwitch
+                checked={Boolean(cfg.enabled)}
+                label={`Toggle ${cfg.label}`}
+                onChange={(next) => onUpdateReminder(key, { enabled: next })}
+              />
             </div>
           ))}
         </div>

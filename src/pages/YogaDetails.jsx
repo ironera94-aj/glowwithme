@@ -12,6 +12,7 @@ import {
 import VideoPlayer from '../components/VideoPlayer';
 import StepInstruction from '../components/StepInstruction';
 import { CircularProgress } from '../components/ProgressCard';
+import IOSModal from '../components/IOSModal';
 
 export default function YogaDetails({
   pose,
@@ -209,6 +210,31 @@ export default function YogaDetails({
           </p>
         </div>
       </section>
+
+      <IOSModal
+        open={justCompleted}
+        onClose={() => setJustCompleted(false)}
+        title="Session Completed"
+      >
+        <div className="stack-md">
+          <p className="subtitle">
+            Wonderful work! <strong>{pose.name}</strong> has been logged to your daily activity
+            history.
+          </p>
+          <div className="row-between">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setJustCompleted(false)}
+            >
+              Stay Here
+            </button>
+            <button type="button" className="btn-primary" onClick={onBack}>
+              Back to Yoga Studio
+            </button>
+          </div>
+        </div>
+      </IOSModal>
     </div>
   );
 }

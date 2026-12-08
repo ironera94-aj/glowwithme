@@ -21,7 +21,12 @@ export default function Login({ initialProfile, onCompleteLogin, onSkipGuest }) 
   return (
     <div
       className="stack-lg fade-in-up"
-      style={{ minHeight: 'calc(100dvh - 110px)', justifyContent: 'center' }}
+      style={{
+        minHeight: 'calc(100dvh - 110px)',
+        justifyContent: 'center',
+        maxWidth: 460,
+        margin: '0 auto',
+      }}
     >
       <section className="hero-wellness-card" style={{ textAlign: 'center' }}>
         <div className="hero-orb-1 float-gentle" />

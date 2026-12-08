@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Bell, X } from 'lucide-react';
-import BottomNavigation from './components/BottomNavigation';
+import IOSNavigation from './components/IOSNavigation';
 import { BrandLogoMark } from './components/WellnessIllustrations';
 import Home from './pages/Home';
 import Meals from './pages/Meals';
@@ -48,6 +48,7 @@ export default function App() {
   const [selectedMealDay, setSelectedMealDay] = useLocalStorage('lunaflow_selected_meal_day', 1);
   const [customMealPlan, setCustomMealPlan] = useLocalStorage('lunaflow_custom_meal_plan', null);
   const [isLoggedIn, setIsLoggedIn] = useLocalStorage('lunaflow_logged_in', false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage('lunaflow_sidebar_collapsed', false);
   const [theme, setTheme] = useLocalStorage('lunaflow_theme_mode', 'system');
 
   const [mealPlan, setMealPlan] = useState(customMealPlan);
@@ -318,20 +319,30 @@ export default function App() {
   const completedPosesToday = todayYogaSessions.map((s) => s.poseId);
 
   return (
-    <div className="app-shell">
-      <div className="view-mode-bar">
-        <div className="row-center" style={{ gap: 8 }}>
-          <BrandLogoMark size={26} />
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.1 }}>
-              GlowWithMe
-            </div>
-            <div className="muted-note" style={{ fontSize: '0.66rem', lineHeight: 1.1 }}>
-              Bloom into balance.
+    <div className="ios-layout">
+      {isLoggedIn ? (
+        <IOSNavigation
+          activeTab={activeTab}
+          onNavigate={handleNavigate}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+        />
+      ) : null}
+
+      <div className="app-shell">
+        <div className="view-mode-bar">
+          <div className="row-center" style={{ gap: 8 }}>
+            <BrandLogoMark size={26} />
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.1 }}>
+                GlowWithMe
+              </div>
+              <div className="muted-note" style={{ fontSize: '0.66rem', lineHeight: 1.1 }}>
+                Bloom into balance.
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
       {toast ? (
         <div className="inapp-toast" role="status" aria-live="polite">
@@ -470,9 +481,7 @@ export default function App() {
         ) : null}
       </main>
 
-      {isLoggedIn ? (
-        <BottomNavigation activeTab={activeTab} onNavigate={handleNavigate} />
-      ) : null}
+      </div>
     </div>
   );
 }

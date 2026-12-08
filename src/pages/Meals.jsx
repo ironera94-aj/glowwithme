@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Utensils, ShoppingBag, Sparkles, AlertCircle, Check } from 'lucide-react';
 import MealCard from '../components/MealCard';
 import { CircularProgress } from '../components/ProgressCard';
+import { IOSSegmentedControl } from '../components/IOSPrimitives';
 
 export default function Meals({
   mealPlan,
@@ -94,33 +95,16 @@ export default function Meals({
           })}
         </div>
 
-        {/* Sub-tabs: Meals / Grocery / Habits */}
-        <div className="tabs-pill-bar">
-          <button
-            type="button"
-            className={`tab-pill ${subTab === 'meals' ? 'active' : ''}`}
-            onClick={() => setSubTab('meals')}
-          >
-            <Utensils size={13} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-            Day {activeDay.day}
-          </button>
-          <button
-            type="button"
-            className={`tab-pill ${subTab === 'grocery' ? 'active' : ''}`}
-            onClick={() => setSubTab('grocery')}
-          >
-            <ShoppingBag size={13} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-            Groceries
-          </button>
-          <button
-            type="button"
-            className={`tab-pill ${subTab === 'habits' ? 'active' : ''}`}
-            onClick={() => setSubTab('habits')}
-          >
-            <Sparkles size={13} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-            Habits
-          </button>
-        </div>
+        <IOSSegmentedControl
+          ariaLabel="Meal planner sections"
+          value={subTab}
+          onChange={setSubTab}
+          options={[
+            { value: 'meals', label: `Day ${activeDay.day}`, icon: <Utensils size={13} /> },
+            { value: 'grocery', label: 'Groceries', icon: <ShoppingBag size={13} /> },
+            { value: 'habits', label: 'Habits', icon: <Sparkles size={13} /> },
+          ]}
+        />
       </section>
 
       {subTab === 'meals' ? (

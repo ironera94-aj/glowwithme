@@ -11,6 +11,7 @@ import {
   HeartHandshake,
 } from 'lucide-react';
 import { CircularProgress } from '../components/ProgressCard';
+import { IOSProgressBar } from '../components/IOSPrimitives';
 import {
   LotusMoonIllustration,
   WaterGlassIllustration,
@@ -273,9 +274,12 @@ export default function Home({
                 Target: {profile.stepGoal.toLocaleString()}
               </div>
             </div>
-            <div className="tracker-mini-bar">
-              <div className="tracker-mini-fill" style={{ width: `${Math.round(stepRatio * 100)}%` }} />
-            </div>
+            <IOSProgressBar
+              value={todaySteps}
+              max={profile.stepGoal}
+              color="var(--section-activity)"
+              label="Daily step progress"
+            />
           </button>
 
           {/* 3. YOGA PRACTICE */}
@@ -337,12 +341,12 @@ export default function Home({
                   : 'Log steps or yoga first'}
               </div>
             </div>
-            <div className="tracker-mini-bar">
-              <div
-                className="tracker-mini-fill"
-                style={{ width: hasActivityToday ? `${Math.min(100, Math.round((estimatedCalories / 250) * 100))}%` : '0%' }}
-              />
-            </div>
+            <IOSProgressBar
+              value={hasActivityToday ? estimatedCalories : 0}
+              max={250}
+              color="var(--section-activity)"
+              label="Estimated activity calories"
+            />
           </button>
         </div>
       </section>
@@ -417,8 +421,9 @@ export default function Home({
         )}
       </section>
 
-      {/* 5. TODAY'S YOGA (Large Featured Card) */}
-      <section className="featured-yoga-card">
+      {/* 5 & 6. FEATURED YOGA + WEEKLY WELLNESS (2-column on desktop/tablet) */}
+      <div className="dashboard-split-2">
+        <section className="featured-yoga-card">
         <div className="row-between">
           <div className="row-center">
             <Sparkles size={17} color="var(--section-yoga)" />
@@ -490,6 +495,7 @@ export default function Home({
           ))}
         </div>
       </section>
+      </div>
 
       {/* 7. DAILY MOTIVATION */}
       <section className="glass-card glass-card-tight row-between" style={{ gap: 14 }}>

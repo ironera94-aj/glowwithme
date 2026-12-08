@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-export function CircularProgress({
+export function IOSProgressRing({
   value = 0,
   max = 100,
   size = 76,
@@ -45,11 +45,11 @@ export function CircularProgress({
           strokeDasharray={circumference}
           strokeDashoffset={strokeDashoffset}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: 'stroke-dashoffset 0.4s ease' }}
+          style={{ transition: 'stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1)' }}
         />
       </svg>
       <div className="ring-center">
-        <span style={{ fontSize: size >= 84 ? '0.96rem' : '0.82rem', lineHeight: 1.1 }}>
+        <span style={{ fontSize: size >= 84 ? '0.98rem' : '0.82rem', lineHeight: 1.1 }}>
           {label || `${Math.round(pct)}%`}
         </span>
         {sublabel ? (
@@ -61,6 +61,8 @@ export function CircularProgress({
     </div>
   );
 }
+
+export const CircularProgress = IOSProgressRing;
 
 export default function ProgressCard({
   title,

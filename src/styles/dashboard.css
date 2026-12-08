@@ -111,8 +111,23 @@
   gap: 12px;
 }
 
-.app-shell.fullscreen-view .trackers-grid-4 {
-  grid-template-columns: repeat(4, 1fr);
+@media (min-width: 960px) {
+  .trackers-grid-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.dashboard-split-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+@media (min-width: 960px) {
+  .dashboard-split-2 {
+    grid-template-columns: repeat(2, 1fr);
+    align-items: start;
+  }
 }
 
 .tracker-tile {
