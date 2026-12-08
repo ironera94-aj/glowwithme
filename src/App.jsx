@@ -374,7 +374,13 @@ export default function App() {
 
       <div className="app-shell">
         <div className="view-mode-bar">
-          <div className="row-center" style={{ gap: 8 }}>
+          <button
+            type="button"
+            className="row-center"
+            style={{ gap: 8, textAlign: 'left' }}
+            onClick={() => handleNavigate('home')}
+            aria-label="Go to GlowWithMe home"
+          >
             <BrandLogoMark size={26} />
             <div>
               <div style={{ fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.1 }}>
@@ -384,7 +390,7 @@ export default function App() {
                 Bloom into balance.
               </div>
             </div>
-          </div>
+          </button>
         </div>
 
       {toast ? (

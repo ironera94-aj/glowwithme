@@ -46,7 +46,13 @@ export function IOSSidebar({
       aria-label="Desktop and tablet sidebar navigation"
     >
       <div className="ios-sidebar-top">
-        <div className="row-center" style={{ gap: 10, minWidth: 0 }}>
+        <button
+          type="button"
+          className="row-center"
+          style={{ gap: 10, minWidth: 0, textAlign: 'left' }}
+          onClick={() => onNavigate('home')}
+          aria-label="Go to GlowWithMe home"
+        >
           <BrandLogoMark size={30} />
           {!collapsed ? (
             <div style={{ minWidth: 0 }}>
@@ -58,7 +64,7 @@ export function IOSSidebar({
               </div>
             </div>
           ) : null}
-        </div>
+        </button>
 
         <button
           type="button"
