@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Bell, X } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Bell, X, LogOut } from 'lucide-react';
 import IOSNavigation from './components/IOSNavigation';
 import { BrandLogoMark } from './components/WellnessIllustrations';
 import Home from './pages/Home';
@@ -13,6 +13,11 @@ import CycleCalendar from './pages/CycleCalendar';
 import Symptoms from './pages/Symptoms';
 import Mood from './pages/Mood';
 import Sleep from './pages/Sleep';
+import SupportCenter from './pages/SupportCenter';
+import HumanChat from './pages/HumanChat';
+import BloomAIChat from './pages/BloomAIChat';
+import AdminSupportDashboard from './pages/AdminSupportDashboard';
+import { clearChatSessionTokens, logoutSessionTokens } from './utils/chatClient';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { getTodayKey, getISTHourMinute } from './utils/dateKey';
 import { fetchMealPlanFromPublic } from './utils/mealPlanLoader';
@@ -69,6 +74,7 @@ const AUTO_LOCK_MS = 30000; // lock again after the app has been in the backgrou
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
+  const [supportChannel, setSupportChannel] = useState('center');
   const [selectedYogaPose, setSelectedYogaPose] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -110,6 +116,7 @@ export default function App() {
   const [pinEnabled, setPinEnabled] = useState(hasPin);
 
   const todayKey = getTodayKey();
+  const lastFiredRemindersRef = useRef({});
 
   useEffect(() => {
     const applyResolvedTheme = () => {
@@ -184,6 +191,9 @@ export default function App() {
       const { hhmm } = getISTHourMinute();
       Object.entries(reminders || {}).forEach(([key, cfg]) => {
         if (cfg?.enabled && cfg.time === hhmm) {
+          const dedupKey = `${key}-${todayKey}-${hhmm}`;
+          if (lastFiredRemindersRef.current[dedupKey]) return;
+          lastFiredRemindersRef.current[dedupKey] = true;
           const isSensitive = key === 'period' || key === 'symptoms';
           sendWellnessNotification('GlowWithMe Reminder', `Time for: ${cfg.label}`, setToast, {
             sensitive: isSensitive,
@@ -193,7 +203,7 @@ export default function App() {
     };
     const interval = window.setInterval(checkReminders, 60000);
     return () => window.clearInterval(interval);
-  }, [reminders]);
+  }, [reminders, todayKey]);
 
   const todayStepsEntries = stepsByDay[todayKey] || [];
   const todayWaterEntries = waterByDay[todayKey] || [];
@@ -267,6 +277,16 @@ export default function App() {
       setWaterByDay((prev) => ({
         ...prev,
         [todayKey]: (prev[todayKey] || []).filter((e) => e.id !== id),
+      }));
+    },
+    [todayKey, setWaterByDay]
+  );
+
+  const handleEditWaterEntry = useCallback(
+    (id, amount) => {
+      setWaterByDay((prev) => ({
+        ...prev,
+        [todayKey]: (prev[todayKey] || []).map((e) => (e.id === id ? { ...e, amount } : e)),
       }));
     },
     [todayKey, setWaterByDay]
@@ -420,14 +440,31 @@ export default function App() {
     todayKey,
   ]);
 
+  const handleManualLogout = useCallback(async () => {
+    await logoutSessionTokens().catch(() => {});
+    setSupportChannel('center');
+    setSelectedYogaPose(null);
+    setActiveTab('home');
+    setIsLoggedIn(false);
+    setToast({
+      id: Date.now(),
+      title: 'Logged Out',
+      body: 'You have been signed out. Your saved wellness data remains on this device.',
+    });
+  }, [setIsLoggedIn]);
+
   const handleResetAllData = () => {
     // Remove every stored key (profile, logs, PIN...) rather than overwriting with defaults, then restart clean.
     clearAllAppData();
+    clearChatSessionTokens();
     window.location.reload();
   };
 
   const handleNavigate = (tab) => {
     setSelectedYogaPose(null);
+    if (tab === 'support') {
+      setSupportChannel('center');
+    }
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -454,6 +491,7 @@ export default function App() {
           onNavigate={handleNavigate}
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+          onLogout={handleManualLogout}
         />
       ) : null}
 
@@ -476,6 +514,19 @@ export default function App() {
               </div>
             </div>
           </button>
+
+          {isLoggedIn ? (
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ padding: '7px 12px', fontSize: '0.76rem', color: 'var(--danger-text)' }}
+              onClick={handleManualLogout}
+              aria-label="Log out"
+              title="Log Out"
+            >
+              <LogOut size={14} /> Log Out
+            </button>
+          ) : null}
         </div>
 
       {toast ? (
@@ -502,9 +553,13 @@ export default function App() {
               setIsLoggedIn(true);
               setActiveTab('home');
             }}
-            onSkipGuest={() => {
+            onAdminLoginSuccess={(adminUser) => {
+              if (adminUser?.displayName) {
+                handleUpdateProfile({ name: adminUser.displayName });
+              }
               setIsLoggedIn(true);
-              setActiveTab('home');
+              setActiveTab('support');
+              setSupportChannel('admin');
             }}
           />
         ) : null}
@@ -566,6 +621,7 @@ export default function App() {
           <Symptoms
             todayKey={todayKey}
             symptomsByDay={symptomsByDay}
+            cycleLogs={cycleLogs}
             customSymptoms={customSymptoms}
             onAddSymptom={(dateKey, entry) => {
               setSymptomsByDay((prev) => ({
@@ -689,10 +745,62 @@ export default function App() {
             onAddSteps={handleAddSteps}
             onUpdateStepGoal={(nextGoal) => handleUpdateProfile({ stepGoal: nextGoal })}
             onAddWater={handleAddWater}
+            onEditWaterEntry={handleEditWaterEntry}
             onRemoveWaterEntry={handleRemoveWaterEntry}
             onResetWaterToday={handleResetWaterToday}
             onToggleWaterReminder={() =>
               handleUpdateReminder('water', { enabled: !reminders?.water?.enabled })
+            }
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'support' && supportChannel === 'center' ? (
+          <SupportCenter
+            profileName={profile.name}
+            onOpenHumanChat={() => setSupportChannel('human')}
+            onOpenBloomAI={() => setSupportChannel('ai')}
+            onOpenAdminPortal={() => setSupportChannel('admin')}
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'support' && supportChannel === 'human' ? (
+          <HumanChat
+            profileName={profile.name}
+            onBack={() => setSupportChannel('center')}
+            onNotifyReply={() =>
+              sendWellnessNotification(
+                'GlowWithMe Support',
+                'New reply in your support conversation.',
+                setToast,
+                { sensitive: true }
+              )
+            }
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'support' && supportChannel === 'ai' ? (
+          <BloomAIChat
+            profileName={profile.name}
+            consentedSummary={{
+              stepGoal: profile.stepGoal,
+              waterGoalMl: profile.waterGoalMl,
+              loggedCycleDays: Object.keys(cycleLogs || {}).length,
+              loggedSleepSessions: sleepLogs.length,
+            }}
+            onBack={() => setSupportChannel('center')}
+            onEscalateToHuman={() => setSupportChannel('human')}
+          />
+        ) : null}
+
+        {isLoggedIn && activeTab === 'support' && supportChannel === 'admin' ? (
+          <AdminSupportDashboard
+            onBack={() => setSupportChannel('center')}
+            onNotifyAssignment={() =>
+              sendWellnessNotification(
+                'Admin Queue',
+                'A new support conversation has arrived.',
+                setToast
+              )
             }
           />
         ) : null}
@@ -713,7 +821,7 @@ export default function App() {
                 setToast
               )
             }
-            onLocalLogout={() => setIsLoggedIn(false)}
+            onLocalLogout={handleManualLogout}
             onExportData={handleExportData}
             onResetAllData={handleResetAllData}
             onAppLockChanged={setPinEnabled}

@@ -325,7 +325,7 @@ export default function Profile({
               className="btn-secondary"
               onClick={onLocalLogout}
             >
-              <LogOut size={14} /> Open Local Login
+              <LogOut size={14} /> Log Out
             </button>
             <button
               type="button"

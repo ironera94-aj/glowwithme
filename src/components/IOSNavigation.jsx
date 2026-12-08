@@ -8,10 +8,12 @@ import {
   Utensils,
   Sparkles,
   Activity,
+  Headset,
   User,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  LogOut,
 } from 'lucide-react';
 import { BrandLogoMark } from './WellnessIllustrations';
 import IOSModal from './IOSModal';
@@ -25,6 +27,7 @@ const NAV_ITEMS = [
   { id: 'meals', label: 'Meals', icon: Utensils },
   { id: 'yoga', label: 'Yoga', icon: Sparkles },
   { id: 'activity', label: 'Activity', icon: Activity },
+  { id: 'support', label: 'Support Center', icon: Headset },
   { id: 'profile', label: 'Profile', icon: User },
 ];
 
@@ -121,6 +124,7 @@ export function IOSSidebar({
   onNavigate,
   collapsed,
   onToggleCollapse,
+  onLogout,
 }) {
   return (
     <aside
@@ -179,11 +183,25 @@ export function IOSSidebar({
         })}
       </nav>
 
-      {!collapsed ? (
-        <div className="ios-sidebar-footer muted-note">
-          Apple-inspired liquid-glass wellness • Local &amp; Private
-        </div>
-      ) : null}
+      <div className="stack-sm">
+        {onLogout ? (
+          <button
+            type="button"
+            className="ios-sidebar-item"
+            style={{ color: 'var(--danger-text)' }}
+            onClick={onLogout}
+            title={collapsed ? 'Log Out' : undefined}
+          >
+            <LogOut size={18} />
+            {!collapsed ? <span>Log Out</span> : null}
+          </button>
+        ) : null}
+        {!collapsed ? (
+          <div className="ios-sidebar-footer muted-note">
+            Apple-inspired liquid-glass wellness • Local &amp; Private
+          </div>
+        ) : null}
+      </div>
     </aside>
   );
 }
@@ -193,6 +211,7 @@ export default function IOSNavigation({
   onNavigate,
   sidebarCollapsed,
   onToggleSidebar,
+  onLogout,
 }) {
   return (
     <>
@@ -201,6 +220,7 @@ export default function IOSNavigation({
         onNavigate={onNavigate}
         collapsed={sidebarCollapsed}
         onToggleCollapse={onToggleSidebar}
+        onLogout={onLogout}
       />
       <IOSBottomNavigation activeTab={activeTab} onNavigate={onNavigate} />
     </>

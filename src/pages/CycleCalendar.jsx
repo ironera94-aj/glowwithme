@@ -345,9 +345,32 @@ export default function CycleCalendar({
         </div>
 
         {summary.cycleLengths.length > 0 ? (
-          <div className="history-item">
-            <span>Previous cycle lengths</span>
-            <strong>{summary.cycleLengths.map((l) => `${l}d`).join(' • ')}</strong>
+          <div className="stack-sm">
+            <div className="history-item">
+              <span>Previous cycle lengths</span>
+              <strong>{summary.cycleLengths.map((l) => `${l}d`).join(' • ')}</strong>
+            </div>
+            <div
+              className="chart-bars"
+              style={{
+                gridTemplateColumns: `repeat(${summary.cycleLengths.length}, 1fr)`,
+                height: 92,
+              }}
+              role="img"
+              aria-label="Recorded cycle length history chart"
+            >
+              {summary.cycleLengths.map((len, idx) => (
+                <div key={`cycle-len-${idx}`} className="chart-bar-col">
+                  <div className="chart-bar-track" style={{ height: 64 }} title={`Cycle ${idx + 1}: ${len} days`}>
+                    <div
+                      className="chart-bar-fill"
+                      style={{ height: `${Math.min(100, Math.round((len / 60) * 100))}%` }}
+                    />
+                  </div>
+                  <span className="chart-day-label">{len}d</span>
+                </div>
+              ))}
+            </div>
           </div>
         ) : null}
 

@@ -18,6 +18,7 @@ export default function Activity({
   onAddSteps,
   onUpdateStepGoal,
   onAddWater,
+  onEditWaterEntry,
   onRemoveWaterEntry,
   onResetWaterToday,
   onToggleWaterReminder,
@@ -77,6 +78,7 @@ export default function Activity({
         goalMl={profile.waterGoalMl}
         entries={todayWaterEntries}
         onAddWater={onAddWater}
+        onEditEntry={onEditWaterEntry}
         onRemoveEntry={onRemoveWaterEntry}
         onResetToday={onResetWaterToday}
         reminderEnabled={Boolean(reminders?.water?.enabled)}

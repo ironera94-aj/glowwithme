@@ -36,19 +36,20 @@
 
   --glass-blur: 20px;
 
-  --accent-mint: #5C9178;
-  --accent-sky: #5C9EAD;
-  --section-yoga: #9A86B8;
-  --section-hydration: #5C9EAD;
-  --section-nutrition: #5C9178;
-  --section-activity: #BB795F;
-  --section-achievement: #C6A477;
-  --section-mood: #C6A477;
-  --section-sleep: #5C9EAD;
-  --cycle-menstrual: #9A86B8;
-  --cycle-follicular: #C6A477;
-  --cycle-ovulatory: #5C9EAD;
-  --cycle-luteal: #C97F8E;
+  --accent-mint: #9EAD8B;
+  --accent-sky: #91B9CC;
+  --section-yoga: #B49ACD;
+  --section-hydration: #91B9CC;
+  --section-nutrition: #9EAD8B;
+  --section-activity: #D99B70;
+  --section-achievement: #D6BD91;
+  --section-symptoms: #D99B9B;
+  --section-mood: #D8B66F;
+  --section-sleep: #91AFCB;
+  --cycle-menstrual: #B99BCB;
+  --cycle-follicular: #D6BD91;
+  --cycle-ovulatory: #91B9CC;
+  --cycle-luteal: #D99B9B;
   --danger-text: #B84A4A;
   --danger-bg: rgba(184, 74, 74, 0.12);
   --danger-border: rgba(184, 74, 74, 0.25);
@@ -89,19 +90,20 @@
 
   --glass-blur: 20px;
 
-  --accent-mint: #7FB39A;
-  --accent-sky: #7AB8C4;
-  --section-yoga: #B7A6D4;
-  --section-hydration: #7AB8C4;
-  --section-nutrition: #7FB39A;
-  --section-activity: #E6A88C;
+  --accent-mint: #9EAD8B;
+  --accent-sky: #91B9CC;
+  --section-yoga: #B49ACD;
+  --section-hydration: #91B9CC;
+  --section-nutrition: #9EAD8B;
+  --section-activity: #D99B70;
   --section-achievement: #D6BD91;
-  --section-mood: #D6BD91;
-  --section-sleep: #7AB8C4;
-  --cycle-menstrual: #B7A6D4;
+  --section-symptoms: #D99B9B;
+  --section-mood: #D8B66F;
+  --section-sleep: #91AFCB;
+  --cycle-menstrual: #B99BCB;
   --cycle-follicular: #D6BD91;
-  --cycle-ovulatory: #7AB8C4;
-  --cycle-luteal: #D99AA8;
+  --cycle-ovulatory: #91B9CC;
+  --cycle-luteal: #D99B9B;
   --danger-text: #E89696;
   --danger-bg: rgba(232, 150, 150, 0.14);
   --danger-border: rgba(232, 150, 150, 0.28);
@@ -333,13 +335,7 @@ textarea:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 14px;
-}
-
-@media (min-width: 768px) {
-  .view-mode-bar {
-    display: none;
-  }
+  margin-bottom: 16px;
 }
 
 .view-mode-toggle {

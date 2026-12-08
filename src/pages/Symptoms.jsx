@@ -17,6 +17,7 @@ const CATEGORIES = ['Physical', 'Skin', 'Hair-related', 'Energy & Fatigue', 'Dig
 export default function Symptoms({
   todayKey,
   symptomsByDay,
+  cycleLogs = {},
   customSymptoms,
   onAddSymptom,
   onUpdateSymptom,
@@ -83,6 +84,18 @@ export default function Symptoms({
       return { ...d, count: list.length, avg };
     });
   }, [periodDays, symptomsByDay]);
+
+  const cycleComparison = useMemo(() => {
+    let onPeriodDays = 0;
+    let onOtherDays = 0;
+    for (const [dayKey, list] of Object.entries(symptomsByDay || {})) {
+      const c = cycleLogs[dayKey];
+      const isPeriod = Boolean(c && (c.isPeriodStart || c.isPeriodEnd || (c.flow && c.flow !== 'none')));
+      if (isPeriod) onPeriodDays += list.length;
+      else onOtherDays += list.length;
+    }
+    return { onPeriodDays, onOtherDays };
+  }, [symptomsByDay, cycleLogs]);
 
   return (
     <div className="stack-lg fade-in-up">
@@ -312,8 +325,22 @@ export default function Symptoms({
           ))}
         </div>
 
+        <div className="quick-actions-row">
+          <div className="stat-tile">
+            <span className="stat-label">On Recorded Period Days</span>
+            <span className="stat-value">{cycleComparison.onPeriodDays}</span>
+            <span className="muted-note">logged symptom(s)</span>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-label">On Other Days</span>
+            <span className="stat-value">{cycleComparison.onOtherDays}</span>
+            <span className="muted-note">logged symptom(s)</span>
+          </div>
+        </div>
+
         <p className="muted-note">
-          Symptom logs are personal observations only and do not infer or provide a medical diagnosis.
+          Symptom logs and cycle comparisons are personal observations only and do not diagnose
+          conditions or infer hormone levels.
         </p>
       </IOSGlassCard>
     </div>

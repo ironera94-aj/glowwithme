@@ -259,6 +259,7 @@ export function sanitizeSleepLogs(v) {
         durationMinutes,
         quality: clampInt(item.quality, 1, 5, 3),
         awakenings: clampInt(item.awakenings, 0, 20, 0),
+        source: item.source === 'device' ? 'device' : 'manual',
         notes: cleanText(item.notes, 240, { multiline: true }),
       };
     })

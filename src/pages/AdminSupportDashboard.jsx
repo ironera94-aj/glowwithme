@@ -1,0 +1,467 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  ArrowLeft,
+  Shield,
+  Send,
+  Search,
+  CheckCircle2,
+  RefreshCw,
+  LogOut,
+  StickyNote,
+  Trash2,
+} from 'lucide-react';
+import { IOSGlassCard, IOSSegmentedControl } from '../components/IOSPrimitives';
+import {
+  apiFetch,
+  getStoredAdminToken,
+  signInAdmin,
+  clearAdminToken,
+  connectChatWebSocket,
+} from '../utils/chatClient';
+import { formatTimeShort } from '../utils/dateKey';
+
+export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
+  const [adminToken, setAdminToken] = useState(getStoredAdminToken);
+  const [adminCode, setAdminCode] = useState('');
+  const [authError, setAuthError] = useState('');
+
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [availability, setAvailability] = useState('online');
+  const [conversations, setConversations] = useState([]);
+  const [activeConv, setActiveConv] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [notes, setNotes] = useState([]);
+  const [replyDraft, setReplyDraft] = useState('');
+  const [noteDraft, setNoteDraft] = useState('');
+  const [unreadMap, setUnreadMap] = useState({});
+
+  const wsRef = useRef(null);
+  const activeConvIdRef = useRef(null);
+  activeConvIdRef.current = activeConv?.id || null;
+
+  const loadConversations = useCallback(async (tok, filter, q) => {
+    const params = new URLSearchParams();
+    if (filter && filter !== 'all') params.set('status', filter);
+    if (q) params.set('q', q);
+    const data = await apiFetch(`/api/admin/conversations?${params.toString()}`, { token: tok });
+    setConversations(data.conversations || []);
+  }, []);
+
+  const loadThreadAndNotes = useCallback(async (tok, convId) => {
+    const [mData, nData] = await Promise.all([
+      apiFetch(`/api/support/conversations/${encodeURIComponent(convId)}/messages?limit=50`, {
+        token: tok,
+      }),
+      apiFetch(`/api/admin/conversations/${encodeURIComponent(convId)}/notes`, { token: tok }),
+    ]);
+    setMessages(mData.messages || []);
+    setNotes(nData.notes || []);
+  }, []);
+
+  useEffect(() => {
+    if (!adminToken) return undefined;
+    loadConversations(adminToken, statusFilter, searchQuery).catch(() => {});
+
+    const client = connectChatWebSocket(adminToken, {
+      onEvent: (evt) => {
+        if (evt.type === 'conversation:new' && evt.conversation) {
+          setConversations((prev) => [evt.conversation, ...prev]);
+          setUnreadMap((prev) => ({
+            ...prev,
+            [evt.conversation.id]: (prev[evt.conversation.id] || 0) + 1,
+          }));
+          onNotifyAssignment?.();
+          return;
+        }
+        if (evt.type === 'conversation:deleted' && evt.conversationId) {
+          setConversations((prev) => prev.filter((c) => c.id !== evt.conversationId));
+          if (evt.conversationId === activeConvIdRef.current) {
+            setActiveConv(null);
+            setMessages([]);
+            setNotes([]);
+          }
+          return;
+        }
+        if (evt.type === 'conversation:updated' && evt.conversation) {
+          setConversations((prev) =>
+            prev.map((c) => (c.id === evt.conversation.id ? evt.conversation : c))
+          );
+          if (evt.conversation.id === activeConvIdRef.current) {
+            setActiveConv(evt.conversation);
+          }
+          return;
+        }
+        if (evt.type === 'message:new' && evt.message) {
+          if (evt.conversationId === activeConvIdRef.current) {
+            setMessages((prev) =>
+              prev.some((m) => m.id === evt.message.id) ? prev : [...prev, evt.message]
+            );
+          } else {
+            setUnreadMap((prev) => ({
+              ...prev,
+              [evt.conversationId]: (prev[evt.conversationId] || 0) + 1,
+            }));
+          }
+        }
+      },
+    });
+    wsRef.current = client;
+    return () => client?.close();
+  }, [adminToken, statusFilter, searchQuery, loadConversations, onNotifyAssignment]);
+
+  const handleAdminLogin = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    try {
+      const data = await signInAdmin(adminCode);
+      setAdminToken(data.token);
+      setAdminCode('');
+    } catch (err) {
+      setAuthError(err.message || 'Invalid administrator access code.');
+    }
+  };
+
+  const handleAvailabilityChange = async (nextStatus) => {
+    setAvailability(nextStatus);
+    if (!adminToken) return;
+    await apiFetch('/api/admin/presence', {
+      method: 'POST',
+      token: adminToken,
+      body: { status: nextStatus },
+    });
+  };
+
+  const handleSelectConversation = async (conv) => {
+    setActiveConv(conv);
+    setUnreadMap((prev) => ({ ...prev, [conv.id]: 0 }));
+    await loadThreadAndNotes(adminToken, conv.id);
+    wsRef.current?.send({ type: 'subscribe', conversationId: conv.id });
+  };
+
+  const handleAssignSelf = async () => {
+    if (!activeConv || !adminToken) return;
+    const data = await apiFetch(`/api/support/conversations/${encodeURIComponent(activeConv.id)}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { assignToSelf: true },
+    });
+    setActiveConv(data.conversation);
+    setConversations((prev) =>
+      prev.map((c) => (c.id === data.conversation.id ? data.conversation : c))
+    );
+  };
+
+  const handleUpdateStatus = async (status) => {
+    if (!activeConv || !adminToken) return;
+    const data = await apiFetch(`/api/support/conversations/${encodeURIComponent(activeConv.id)}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { status },
+    });
+    setActiveConv(data.conversation);
+    setConversations((prev) =>
+      prev.map((c) => (c.id === data.conversation.id ? data.conversation : c))
+    );
+  };
+
+  const handleDeleteConversation = async (convId) => {
+    if (!adminToken || !convId) return;
+    await apiFetch(`/api/support/conversations/${encodeURIComponent(convId)}`, {
+      method: 'DELETE',
+      token: adminToken,
+    });
+    const remaining = conversations.filter((c) => c.id !== convId);
+    setConversations(remaining);
+    if (activeConv?.id === convId) {
+      setActiveConv(null);
+      setMessages([]);
+      setNotes([]);
+    }
+  };
+
+  const handleSendReply = async (e) => {
+    e.preventDefault();
+    const content = replyDraft.trim();
+    if (!content || !activeConv || !adminToken) return;
+    setReplyDraft('');
+    const data = await apiFetch(
+      `/api/support/conversations/${encodeURIComponent(activeConv.id)}/messages`,
+      {
+        method: 'POST',
+        token: adminToken,
+        body: { content },
+      }
+    );
+    setMessages((prev) =>
+      prev.some((m) => m.id === data.message.id) ? prev : [...prev, data.message]
+    );
+    wsRef.current?.send({ type: 'typing', conversationId: activeConv.id, isTyping: false });
+  };
+
+  const handleAddNote = async (e) => {
+    e.preventDefault();
+    const note = noteDraft.trim();
+    if (!note || !activeConv || !adminToken) return;
+    setNoteDraft('');
+    const data = await apiFetch(
+      `/api/admin/conversations/${encodeURIComponent(activeConv.id)}/notes`,
+      {
+        method: 'POST',
+        token: adminToken,
+        body: { note },
+      }
+    );
+    setNotes((prev) => [data.note, ...prev]);
+  };
+
+  if (!adminToken) {
+    return (
+      <div className="stack-lg fade-in-up" style={{ maxWidth: 460, margin: '0 auto' }}>
+        <button type="button" className="btn-secondary" onClick={onBack} style={{ alignSelf: 'flex-start' }}>
+          <ArrowLeft size={16} /> Back to Support Center
+        </button>
+
+        <form className="glass-card stack-md" onSubmit={handleAdminLogin}>
+          <div className="row-center">
+            <Shield size={20} color="var(--champagne)" />
+            <h1 className="section-title">Protected Admin Support Portal</h1>
+          </div>
+          <p className="subtitle">
+            Enter your server-configured administrator access code (<code>ADMIN_ACCESS_CODE</code>)
+            to manage user support conversations.
+          </p>
+          <input
+            type="password"
+            className="input-glass"
+            placeholder="Administrator access code"
+            value={adminCode}
+            onChange={(e) => setAdminCode(e.target.value)}
+            required
+          />
+          {authError ? (
+            <p className="muted-note" style={{ color: 'var(--danger-text)' }}>
+              {authError}
+            </p>
+          ) : null}
+          <button type="submit" className="btn-primary">
+            Sign In as Administrator
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack-md fade-in-up">
+      <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+        <button type="button" className="btn-secondary" onClick={onBack}>
+          <ArrowLeft size={16} /> Support Center
+        </button>
+        <div className="row-center" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <IOSSegmentedControl
+            ariaLabel="Admin availability"
+            value={availability}
+            onChange={handleAvailabilityChange}
+            options={[
+              { value: 'online', label: 'Online' },
+              { value: 'unavailable', label: 'Away' },
+              { value: 'offline', label: 'Offline' },
+            ]}
+          />
+          <button
+            type="button"
+            className="btn-danger-soft"
+            onClick={() => {
+              clearAdminToken();
+              setAdminToken('');
+            }}
+          >
+            <LogOut size={14} /> Sign Out
+          </button>
+        </div>
+      </div>
+
+      <div className="chat-workspace">
+        {/* Queue & Search */}
+        <IOSGlassCard className="stack-sm">
+          <h2 className="section-title">Support Queue</h2>
+          <div style={{ position: 'relative' }}>
+            <Search
+              size={14}
+              color="var(--text-muted)"
+              style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }}
+            />
+            <input
+              type="search"
+              className="input-glass"
+              style={{ paddingLeft: 32 }}
+              placeholder="Search user or ID..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          <IOSSegmentedControl
+            ariaLabel="Filter queue"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'waiting', label: 'Waiting' },
+              { value: 'active', label: 'Active' },
+              { value: 'closed', label: 'Closed' },
+            ]}
+          />
+
+          <div className="history-list">
+            {conversations.length > 0 ? (
+              conversations.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="history-item"
+                  style={{
+                    borderColor: activeConv?.id === c.id ? 'var(--primary)' : 'var(--border)',
+                    background: activeConv?.id === c.id ? 'var(--champagne-soft)' : 'var(--surface)',
+                  }}
+                  onClick={() => handleSelectConversation(c)}
+                >
+                  <div style={{ textAlign: 'left' }}>
+                    <div style={{ fontWeight: 600 }}>{c.user_name || 'User'}</div>
+                    <div className="muted-note">
+                      {c.status} • {c.id.slice(-5)}
+                    </div>
+                  </div>
+                  {unreadMap[c.id] ? <span className="pill-badge">{unreadMap[c.id]}</span> : null}
+                </button>
+              ))
+            ) : (
+              <p className="muted-note">No conversations match this filter.</p>
+            )}
+          </div>
+        </IOSGlassCard>
+
+        {/* Active Conversation & Internal Notes */}
+        <div className="stack-md">
+          <IOSGlassCard className="chat-thread-card">
+            <div className="chat-thread-header" style={{ flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontWeight: 700 }}>
+                  {activeConv ? `${activeConv.user_name || 'User'} (${activeConv.status})` : 'Select a conversation'}
+                </div>
+                {activeConv?.assigned_admin_id ? (
+                  <div className="muted-note">Assigned to {activeConv.assigned_admin_id}</div>
+                ) : null}
+              </div>
+
+              {activeConv ? (
+                <div className="row-center" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn-secondary" onClick={handleAssignSelf}>
+                    Assign to Me
+                  </button>
+                  {activeConv.status !== 'closed' ? (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => handleUpdateStatus('closed')}
+                    >
+                      <CheckCircle2 size={13} /> Resolve
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => handleUpdateStatus('active')}
+                    >
+                      <RefreshCw size={13} /> Reopen
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-danger-soft"
+                    style={{ padding: '8px 11px', fontSize: '0.78rem' }}
+                    onClick={() => handleDeleteConversation(activeConv.id)}
+                    aria-label="Delete conversation"
+                    title="Delete conversation"
+                  >
+                    <Trash2 size={13} /> Delete
+                  </button>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="chat-messages-scroll">
+              {messages.map((m) => {
+                const isMine = m.sender_role === 'admin';
+                return (
+                  <div key={m.id} className={`chat-bubble-row ${isMine ? 'mine' : 'theirs'}`}>
+                    <div className="chat-bubble">{m.message_content}</div>
+                    <span className="muted-note" style={{ fontSize: '0.67rem' }}>
+                      {formatTimeShort(m.created_at)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <form className="chat-composer" onSubmit={handleSendReply}>
+              <input
+                type="text"
+                className="input-glass"
+                placeholder="Reply to user..."
+                disabled={!activeConv}
+                value={replyDraft}
+                onChange={(e) => {
+                  setReplyDraft(e.target.value);
+                  if (activeConv?.id) {
+                    wsRef.current?.send({
+                      type: 'typing',
+                      conversationId: activeConv.id,
+                      isTyping: e.target.value.length > 0,
+                    });
+                  }
+                }}
+              />
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={!activeConv || !replyDraft.trim()}
+                aria-label="Send admin reply"
+              >
+                <Send size={16} />
+              </button>
+            </form>
+          </IOSGlassCard>
+
+          {activeConv ? (
+            <IOSGlassCard className="stack-sm">
+              <div className="row-center">
+                <StickyNote size={16} color="var(--champagne)" />
+                <h3 className="section-title">Internal Admin Notes (Private)</h3>
+              </div>
+              <form className="row-center" style={{ gap: 8 }} onSubmit={handleAddNote}>
+                <input
+                  type="text"
+                  className="input-glass"
+                  placeholder="Add internal note (never visible to user)..."
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                />
+                <button type="submit" className="btn-secondary">
+                  Save Note
+                </button>
+              </form>
+              {notes.map((n) => (
+                <div key={n.id} className="history-item">
+                  <span>{n.note_content}</span>
+                  <span className="muted-note">{formatTimeShort(n.created_at)}</span>
+                </div>
+              ))}
+            </IOSGlassCard>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

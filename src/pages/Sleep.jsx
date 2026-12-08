@@ -37,6 +37,7 @@ export default function Sleep({
       durationMinutes: computedMinutes,
       quality,
       awakenings,
+      source: 'manual',
       notes: notes.trim(),
     });
     setNotes('');
@@ -229,7 +230,10 @@ export default function Sleep({
                 <div>
                   <strong>
                     {entry.date} • {formatSleepDuration(entry.durationMinutes)}
-                  </strong>
+                  </strong>{' '}
+                  <span className="pill-badge" style={{ fontSize: '0.64rem', padding: '2px 7px' }}>
+                    {entry.source === 'device' ? 'Device Imported' : 'Manual Entry'}
+                  </span>
                   <div className="muted-note">
                     {entry.bedtime} → {entry.wakeTime} IST • Quality {entry.quality}/5 •{' '}
                     {entry.awakenings} awakening(s)
