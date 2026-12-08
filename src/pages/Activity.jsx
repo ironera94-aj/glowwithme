@@ -16,7 +16,7 @@ export default function Activity({
   completedMeals,
   reminders,
   onAddSteps,
-  onRemoveStepEntry,
+  onUpdateStepGoal,
   onAddWater,
   onRemoveWaterEntry,
   onResetWaterToday,
@@ -70,7 +70,7 @@ export default function Activity({
         goalSteps={profile.stepGoal}
         entries={todayStepsEntries}
         onAddSteps={onAddSteps}
-        onRemoveEntry={onRemoveStepEntry}
+        onUpdateStepGoal={onUpdateStepGoal}
       />
 
       <WaterTracker

@@ -1,15 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
-import { Footprints, Smartphone, Edit3, Trash2, Activity, Square } from 'lucide-react';
+import { Footprints, Smartphone, Edit3, Activity, Square, Target, RotateCcw } from 'lucide-react';
 import { CircularProgress } from './ProgressCard';
 import { formatTimeShort } from '../utils/dateKey';
+
+const DEFAULT_STEP_GOAL = 6000;
 
 export default function StepTracker({
   goalSteps,
   entries,
   onAddSteps,
-  onRemoveEntry,
+  onUpdateStepGoal,
 }) {
   const [manualSteps, setManualSteps] = useState('');
+  const [goalInput, setGoalInput] = useState(String(goalSteps || DEFAULT_STEP_GOAL));
   const [sensorNote, setSensorNote] = useState('');
   const [isTrackingMotion, setIsTrackingMotion] = useState(false);
   const [liveSteps, setLiveSteps] = useState(0);
@@ -41,7 +44,6 @@ export default function StepTracker({
       prevMagRef.current = mag;
 
       const now = Date.now();
-      // Peak-detection threshold for walking motion with 320ms step cooldown
       if (delta > 2.4 && now - lastPeakTimeRef.current > 320) {
         lastPeakTimeRef.current = now;
         setLiveSteps((prev) => prev + 1);
@@ -105,6 +107,20 @@ export default function StepTracker({
     setManualSteps('');
   };
 
+  const handleSetGoal = (e) => {
+    e.preventDefault();
+    const parsed = Number(goalInput);
+    if (!Number.isFinite(parsed) || parsed < 500 || parsed > 50000) return;
+    const next = Math.round(parsed);
+    onUpdateStepGoal?.(next);
+    setGoalInput(String(next));
+  };
+
+  const handleResetGoal = () => {
+    onUpdateStepGoal?.(DEFAULT_STEP_GOAL);
+    setGoalInput(String(DEFAULT_STEP_GOAL));
+  };
+
   return (
     <div className="glass-card stack-md">
       <div className="row-between">
@@ -159,7 +175,7 @@ export default function StepTracker({
       ) : null}
 
       {sensorNote ? (
-        <p className="muted-note" style={{ background: 'var(--glass-bg-soft)', padding: 10, borderRadius: 12 }}>
+        <p className="muted-note" style={{ background: 'var(--surface)', padding: 10, borderRadius: 12 }}>
           {sensorNote}
         </p>
       ) : null}
@@ -196,13 +212,48 @@ export default function StepTracker({
         </div>
       </div>
 
+      {/* Set or Reset Daily Step Target */}
+      {onUpdateStepGoal ? (
+        <form onSubmit={handleSetGoal} className="stack-sm">
+          <div className="row-between">
+            <span className="muted-note" style={{ fontWeight: 600 }}>
+              <Target size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+              Daily Step Target
+            </span>
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ padding: '3px 8px', fontSize: '0.73rem' }}
+              onClick={handleResetGoal}
+            >
+              <RotateCcw size={12} /> Reset Target (6,000)
+            </button>
+          </div>
+          <div className="row-center" style={{ gap: 8 }}>
+            <input
+              type="number"
+              min="500"
+              max="50000"
+              step="500"
+              className="input-glass"
+              value={goalInput}
+              onChange={(e) => setGoalInput(e.target.value)}
+              aria-label="Daily step target"
+            />
+            <button type="submit" className="btn-secondary" style={{ whiteSpace: 'nowrap' }}>
+              Set Target
+            </button>
+          </div>
+        </form>
+      ) : null}
+
       <form onSubmit={handleManualSubmit} className="row-center" style={{ gap: 8 }}>
         <input
           type="number"
           min="1"
           max="100000"
           className="input-glass"
-          placeholder="Enter manual steps (e.g. 2500)"
+          placeholder="Add walked steps (e.g. 2500)"
           value={manualSteps}
           onChange={(e) => setManualSteps(e.target.value)}
           aria-label="Manual step entry"
@@ -213,27 +264,23 @@ export default function StepTracker({
       </form>
 
       {entries.length > 0 ? (
-        <div className="history-list">
-          {entries.map((entry) => (
-            <div key={entry.id} className="history-item">
-              <div>
-                <strong>+{Number(entry.steps).toLocaleString()} steps</strong>{' '}
-                <span className="pill-badge" style={{ fontSize: '0.64rem', padding: '2px 7px' }}>
-                  {entry.source === 'device' ? 'Device Recorded' : 'Manual Entry'}
-                </span>
-                <div className="muted-note">{formatTimeShort(entry.timestamp)}</div>
+        <div className="stack-sm">
+          <span className="muted-note">
+            Logged step count is preserved for today ({entries.length} entries)
+          </span>
+          <div className="history-list">
+            {entries.map((entry) => (
+              <div key={entry.id} className="history-item">
+                <div>
+                  <strong>+{Number(entry.steps).toLocaleString()} steps</strong>{' '}
+                  <span className="pill-badge" style={{ fontSize: '0.64rem', padding: '2px 7px' }}>
+                    {entry.source === 'device' ? 'Device Recorded' : 'Manual Entry'}
+                  </span>
+                </div>
+                <span className="muted-note">{formatTimeShort(entry.timestamp)}</span>
               </div>
-              <button
-                type="button"
-                className="btn-ghost"
-                style={{ color: 'var(--danger-text)', padding: '4px 6px' }}
-                onClick={() => onRemoveEntry(entry.id)}
-                aria-label="Remove step entry"
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       ) : (
         <p className="muted-note">

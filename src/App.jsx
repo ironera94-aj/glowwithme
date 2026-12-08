@@ -160,16 +160,6 @@ export default function App() {
     [todayKey, profile.stepGoal, setStepsByDay]
   );
 
-  const handleRemoveStepEntry = useCallback(
-    (id) => {
-      setStepsByDay((prev) => ({
-        ...prev,
-        [todayKey]: (prev[todayKey] || []).filter((e) => e.id !== id),
-      }));
-    },
-    [todayKey, setStepsByDay]
-  );
-
   const handleAddWater = useCallback(
     (amount) => {
       setWaterByDay((prev) => {
@@ -449,7 +439,7 @@ export default function App() {
             completedMeals={completedMeals}
             reminders={reminders}
             onAddSteps={handleAddSteps}
-            onRemoveStepEntry={handleRemoveStepEntry}
+            onUpdateStepGoal={(nextGoal) => handleUpdateProfile({ stepGoal: nextGoal })}
             onAddWater={handleAddWater}
             onRemoveWaterEntry={handleRemoveWaterEntry}
             onResetWaterToday={handleResetWaterToday}
