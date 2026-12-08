@@ -18,7 +18,7 @@ import {
   MealBowlIllustration,
 } from '../components/WellnessIllustrations';
 import { YOGA_POSES } from '../data/yogaInstructions';
-import { getLastNDays } from '../utils/dateKey';
+import { getLastNDays, getISTHourMinute, IST_TIMEZONE } from '../utils/dateKey';
 
 const DAILY_QUOTES = [
   'Gentle consistency nourishes your body more than perfection ever could.',
@@ -51,11 +51,16 @@ export default function Home({
   const recommendedPose = YOGA_POSES[dayNumber % YOGA_POSES.length] || YOGA_POSES[0];
   const dailyQuote = DAILY_QUOTES[dayNumber % DAILY_QUOTES.length];
 
-  const todayFormatted = new Date(`${todayKey}T12:00:00`).toLocaleDateString(undefined, {
+  const todayFormatted = new Date(`${todayKey}T12:00:00+05:30`).toLocaleDateString('en-IN', {
+    timeZone: IST_TIMEZONE,
     weekday: 'long',
     month: 'short',
     day: 'numeric',
   });
+
+  const istHour = getISTHourMinute().hour;
+  const greeting =
+    istHour < 12 ? 'Good morning' : istHour < 17 ? 'Good afternoon' : 'Good evening';
 
   const displayName = profile.name?.trim() || 'Beautiful';
   const avatarInitial = displayName.charAt(0).toUpperCase();
@@ -122,10 +127,10 @@ export default function Home({
           </button>
           <div style={{ minWidth: 0 }}>
             <div className="muted-note" style={{ fontSize: '0.73rem', fontWeight: 600 }}>
-              {todayFormatted}
+              {todayFormatted} • IST
             </div>
             <h1 className="display-title" style={{ fontSize: '1.52rem' }}>
-              Good morning, {displayName}
+              {greeting}, {displayName}
             </h1>
             <p className="muted-note" style={{ fontSize: '0.76rem' }}>
               Bloom into balance.

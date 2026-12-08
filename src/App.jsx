@@ -10,7 +10,7 @@ import Activity from './pages/Activity';
 import Profile from './pages/Profile';
 import Login from './pages/Login';
 import { useLocalStorage } from './hooks/useLocalStorage';
-import { getTodayKey } from './utils/dateKey';
+import { getTodayKey, getISTHourMinute } from './utils/dateKey';
 import { fetchMealPlanFromPublic } from './utils/mealPlanLoader';
 import { sendWellnessNotification } from './utils/notifications';
 
@@ -109,8 +109,7 @@ export default function App() {
   // Check scheduled reminders once per minute while app is open
   useEffect(() => {
     const checkReminders = () => {
-      const now = new Date();
-      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const { hhmm } = getISTHourMinute();
       Object.entries(reminders || {}).forEach(([, cfg]) => {
         if (cfg?.enabled && cfg.time === hhmm) {
           sendWellnessNotification('GlowWithMe Reminder', `Time for: ${cfg.label}`, setToast);
