@@ -25,7 +25,7 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
   const [userNotice, setUserNotice] = useState('');
 
   // Admin login & reset state
-  const [adminName, setAdminName] = useState('Support Administrator');
+  const [adminName, setAdminName] = useState('admin');
   const [adminCode, setAdminCode] = useState('');
   const [adminResetMode, setAdminResetMode] = useState(false);
   const [currentAdminCode, setCurrentAdminCode] = useState('');
@@ -91,7 +91,7 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
     setAdminNotice('');
     setAdminBusy(true);
     try {
-      const data = await signInAdmin(adminCode, adminName.trim() || 'Support Administrator');
+      const data = await signInAdmin(adminCode, adminName.trim() || 'admin');
       setAdminCode('');
       onAdminLoginSuccess?.(data.user);
     } catch (err) {
@@ -338,7 +338,7 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
                 id="login-admin-name"
                 type="text"
                 className="input-glass"
-                placeholder="Support Administrator"
+                placeholder="admin"
                 value={adminName}
                 onChange={(e) => setAdminName(e.target.value)}
                 required

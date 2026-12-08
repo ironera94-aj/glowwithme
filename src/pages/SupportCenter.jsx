@@ -24,7 +24,7 @@ export default function SupportCenter({
   });
   const [openConversation, setOpenConversation] = useState(null);
   const [showAdminPanel, setShowAdminPanel] = useState(true);
-  const [adminName, setAdminName] = useState('Support Administrator');
+  const [adminName, setAdminName] = useState('admin');
   const [adminCode, setAdminCode] = useState('');
   const [adminError, setAdminError] = useState('');
   const [adminBusy, setAdminBusy] = useState(false);
@@ -59,7 +59,7 @@ export default function SupportCenter({
     setAdminError('');
     setAdminBusy(true);
     try {
-      await signInAdmin(adminCode, adminName.trim() || 'Support Administrator');
+      await signInAdmin(adminCode, adminName.trim() || 'admin');
       setAdminCode('');
       setStatus((prev) => ({ ...prev, adminAvailability: 'online' }));
       onOpenAdminPortal();

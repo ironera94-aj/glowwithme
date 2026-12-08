@@ -113,7 +113,7 @@ export async function ensureUserChatSession(displayName = 'Wellness Guest') {
   return data.token;
 }
 
-export async function signInAdmin(adminCode, displayName = 'Support Administrator') {
+export async function signInAdmin(adminCode, displayName = 'admin') {
   const data = await apiFetch('/api/auth/admin', {
     method: 'POST',
     body: { adminCode, displayName },
