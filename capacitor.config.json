@@ -1,0 +1,8 @@
+{
+  "appId": "com.glowwithme.app",
+  "appName": "GlowWithMe",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
