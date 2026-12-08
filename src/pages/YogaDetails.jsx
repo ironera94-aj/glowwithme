@@ -80,6 +80,8 @@ export default function YogaDetails({
             strokeWidth={6}
             label={formattedTime}
             sublabel={secondsLeft === 0 ? 'Done' : 'left'}
+            accentStart="var(--section-yoga)"
+            accentEnd="var(--champagne)"
           />
         </div>
 
@@ -157,7 +159,7 @@ export default function YogaDetails({
       <section className="glass-card stack-md">
         <div>
           <div className="row-center" style={{ marginBottom: 6 }}>
-            <Sparkles size={16} color="var(--primary)" />
+            <Sparkles size={16} color="var(--section-yoga)" />
             <h3 className="section-title">Wellness Benefits</h3>
           </div>
           <ul style={{ paddingLeft: 18 }} className="stack-sm">

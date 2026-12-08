@@ -25,7 +25,7 @@ export default function Yoga({ completedPosesToday, onSelectPose }) {
       <section className="glass-card stack-md">
         <div className="row-between">
           <div>
-            <span className="pill-badge">
+            <span className="pill-badge" style={{ color: 'var(--section-yoga)' }}>
               <Sparkles size={12} /> In-App Video Studio
             </span>
             <h1 className="display-title" style={{ marginTop: 6 }}>

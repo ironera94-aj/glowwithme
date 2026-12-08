@@ -68,6 +68,8 @@ export default function Meals({
             strokeWidth={6}
             label={`${completedCount}/4`}
             sublabel="meals"
+            accentStart="var(--section-nutrition)"
+            accentEnd="var(--champagne)"
           />
         </div>
 
