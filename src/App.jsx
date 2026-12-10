@@ -501,6 +501,28 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  useEffect(() => {
+    window.__glowHandleBack = () => {
+      if (locked || !isLoggedIn) return false;
+      if (selectedYogaPose) {
+        setSelectedYogaPose(null);
+        return true;
+      }
+      if (activeTab === 'support' && supportChannel !== 'center') {
+        setSupportChannel('center');
+        return true;
+      }
+      if (activeTab !== 'home') {
+        setActiveTab('home');
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete window.__glowHandleBack;
+    };
+  }, [locked, isLoggedIn, selectedYogaPose, activeTab, supportChannel]);
+
   const completedPosesToday = todayYogaSessions.map((s) => s.poseId);
 
   if (locked) {
@@ -524,6 +546,9 @@ export default function App() {
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
           onLogout={handleManualLogout}
+          hideMobileNav={Boolean(
+            (activeTab === 'support' && supportChannel !== 'center') || selectedYogaPose
+          )}
         />
       ) : null}
 

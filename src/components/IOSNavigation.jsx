@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Home,
   CalendarHeart,
@@ -33,12 +33,51 @@ const NAV_ITEMS = [
 
 const MOBILE_PRIMARY_IDS = ['home', 'cycle', 'symptoms', 'meals'];
 
-export function IOSBottomNavigation({ activeTab, onNavigate }) {
+export function IOSBottomNavigation({ activeTab, onNavigate, hideMobileNav = false }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const isTextInput = (el) => {
+      if (!el || !el.tagName) return false;
+      const tag = el.tagName.toUpperCase();
+      if (tag === 'TEXTAREA' || el.isContentEditable) return true;
+      if (tag === 'INPUT') {
+        const type = (el.getAttribute('type') || 'text').toLowerCase();
+        return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file'].includes(type);
+      }
+      return false;
+    };
+
+    const handleFocusIn = (e) => {
+      if (isTextInput(e.target)) {
+        setKeyboardOpen(true);
+      }
+    };
+
+    const handleFocusOut = () => {
+      window.setTimeout(() => {
+        if (!isTextInput(document.activeElement)) {
+          setKeyboardOpen(false);
+        }
+      }, 60);
+    };
+
+    document.addEventListener('focusin', handleFocusIn);
+    document.addEventListener('focusout', handleFocusOut);
+    return () => {
+      document.removeEventListener('focusin', handleFocusIn);
+      document.removeEventListener('focusout', handleFocusOut);
+    };
+  }, []);
 
   const primaryItems = NAV_ITEMS.filter((item) => MOBILE_PRIMARY_IDS.includes(item.id));
   const secondaryItems = NAV_ITEMS.filter((item) => !MOBILE_PRIMARY_IDS.includes(item.id));
   const isSecondaryActive = secondaryItems.some((item) => item.id === activeTab);
+
+  if (hideMobileNav || keyboardOpen) {
+    return null;
+  }
 
   return (
     <>
@@ -212,6 +251,7 @@ export default function IOSNavigation({
   sidebarCollapsed,
   onToggleSidebar,
   onLogout,
+  hideMobileNav = false,
 }) {
   return (
     <>
@@ -222,7 +262,11 @@ export default function IOSNavigation({
         onToggleCollapse={onToggleSidebar}
         onLogout={onLogout}
       />
-      <IOSBottomNavigation activeTab={activeTab} onNavigate={onNavigate} />
+      <IOSBottomNavigation
+        activeTab={activeTab}
+        onNavigate={onNavigate}
+        hideMobileNav={hideMobileNav}
+      />
     </>
   );
 }
