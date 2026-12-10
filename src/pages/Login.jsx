@@ -3,7 +3,14 @@ import { ArrowRight, Sparkles, ShieldCheck, Shield, User, KeyRound } from 'lucid
 import { LotusMoonIllustration } from '../components/WellnessIllustrations';
 import { IOSSegmentedControl } from '../components/IOSPrimitives';
 import PasswordInput from '../components/PasswordInput';
-import { ensureUserChatSession, signInAdmin, resetAdminPassword } from '../utils/chatClient';
+import {
+  ensureUserChatSession,
+  registerUserAccount,
+  loginUserAccount,
+  resetUserAccountPassword,
+  signInAdmin,
+  resetAdminPassword,
+} from '../utils/chatClient';
 import {
   hasUserPassword,
   setUserPassword,
@@ -12,6 +19,7 @@ import {
 
 export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuccess }) {
   const [loginMode, setLoginMode] = useState('user');
+  const [userAuthMode, setUserAuthMode] = useState(() => (hasUserPassword() ? 'login' : 'register'));
 
   // User login & reset state
   const [name, setName] = useState(initialProfile?.name || '');
@@ -24,6 +32,7 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
   const [confirmUserPass, setConfirmUserPass] = useState('');
   const [userError, setUserError] = useState('');
   const [userNotice, setUserNotice] = useState('');
+  const [userBusy, setUserBusy] = useState(false);
 
   // Admin login & reset state
   const [adminName, setAdminName] = useState('admin');
@@ -42,37 +51,66 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
     e.preventDefault();
     setUserError('');
     setUserNotice('');
-    if (!name.trim()) return;
+    const cleanName = name.trim();
+    if (!cleanName) return;
+    setUserBusy(true);
 
     try {
-      if (userHasExistingPass) {
-        const ok = await verifyUserPassword(userPass);
-        if (!ok) {
-          setUserError('Incorrect password. You can reset your password below.');
-          return;
-        }
-      } else {
+      if (userAuthMode === 'register') {
+        const data = await registerUserAccount({
+          username: cleanName,
+          password: userPass,
+          age: age ? String(age).trim() : '',
+          heightCm: heightCm ? String(heightCm).trim() : '',
+          weightKg: weightKg ? String(weightKg).trim() : '',
+        });
         await setUserPassword(userPass);
+        onCompleteLogin({
+          name: data.user.displayName || cleanName,
+          age: data.user.age || '',
+          heightCm: data.user.heightCm || '',
+          weightKg: data.user.weightKg || '',
+        });
+        return;
       }
 
-      ensureUserChatSession(name.trim()).catch(() => {});
-
-      onCompleteLogin({
-        name: name.trim(),
-        age: userHasExistingPass ? initialProfile?.age || '' : age ? String(age).trim() : '',
-        heightCm: userHasExistingPass
-          ? initialProfile?.heightCm || ''
-          : heightCm
-            ? String(heightCm).trim()
-            : '',
-        weightKg: userHasExistingPass
-          ? initialProfile?.weightKg || ''
-          : weightKg
-            ? String(weightKg).trim()
-            : '',
-      });
+      // Sign In mode: verify against backend database so mobile & desktop share the same account
+      try {
+        const data = await loginUserAccount({ username: cleanName, password: userPass });
+        await setUserPassword(userPass);
+        onCompleteLogin({
+          name: data.user.displayName || cleanName,
+          age: data.user.age || initialProfile?.age || '',
+          heightCm: data.user.heightCm || initialProfile?.heightCm || '',
+          weightKg: data.user.weightKg || initialProfile?.weightKg || '',
+        });
+        return;
+      } catch (apiErr) {
+        // Only fall back to local password check if server itself is unreachable
+        if (apiErr?.status === 400 || apiErr?.status === 401 || apiErr?.status === 403) {
+          throw apiErr;
+        }
+        if (userHasExistingPass) {
+          const ok = await verifyUserPassword(userPass);
+          if (!ok) {
+            setUserError('Incorrect password. You can reset your password below.');
+            return;
+          }
+          ensureUserChatSession(cleanName).catch(() => {});
+          onCompleteLogin({
+            name: cleanName,
+            age: initialProfile?.age || '',
+            heightCm: initialProfile?.heightCm || '',
+            weightKg: initialProfile?.weightKg || '',
+          });
+          return;
+        }
+        throw apiErr;
+      }
     } catch (err) {
       setUserError(err.message || 'Unable to sign in.');
+    } finally {
+      setUserBusy(false);
     }
   };
 
@@ -85,11 +123,18 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
       return;
     }
     try {
+      const cleanName = name.trim();
+      if (cleanName) {
+        await resetUserAccountPassword({ username: cleanName, newPassword: newUserPass }).catch(
+          () => {}
+        );
+      }
       await setUserPassword(newUserPass);
       setNewUserPass('');
       setConfirmUserPass('');
       setUserPass('');
       setUserResetMode(false);
+      setUserAuthMode('login');
       setUserNotice('User password reset! Sign in with your new password.');
     } catch (err) {
       setUserError(err.message || 'Could not reset password.');
@@ -180,15 +225,29 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
 
         {loginMode === 'user' && !userResetMode ? (
           <form className="stack-md" onSubmit={handleUserSubmit}>
+            <IOSSegmentedControl
+              ariaLabel="User sign in or register"
+              value={userAuthMode}
+              onChange={(mode) => {
+                setUserAuthMode(mode);
+                setUserError('');
+                setUserNotice('');
+              }}
+              options={[
+                { value: 'login', label: 'Sign In' },
+                { value: 'register', label: 'Create Account' },
+              ]}
+            />
+
             <div className="stack-sm">
               <label className="muted-note" htmlFor="login-name" style={{ fontWeight: 600 }}>
-                Your Name
+                Unique Username
               </label>
               <input
                 id="login-name"
                 type="text"
                 className="input-glass"
-                placeholder="e.g. Ananya"
+                placeholder="e.g. Amar"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -198,7 +257,7 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
             <div className="stack-sm">
               <div className="row-between">
                 <label className="muted-note" htmlFor="login-user-pass" style={{ fontWeight: 600 }}>
-                  {userHasExistingPass ? 'Password' : 'Create Password (min 6 chars)'}
+                  {userAuthMode === 'register' ? 'Create Password (min 6 chars)' : 'Password'}
                 </label>
                 <button
                   type="button"
@@ -222,7 +281,7 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
               />
             </div>
 
-            {!userHasExistingPass ? (
+            {userAuthMode === 'register' ? (
               <>
                 <div className="quick-actions-row">
                   <div className="stack-sm">
@@ -288,8 +347,13 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
               </p>
             ) : null}
 
-            <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-              User Sign In <ArrowRight size={16} />
+            <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={userBusy}>
+              {userBusy
+                ? 'Please wait...'
+                : userAuthMode === 'register'
+                  ? 'Create Account & Sign In'
+                  : 'User Sign In'}{' '}
+              <ArrowRight size={16} />
             </button>
 
             <div className="row-center" style={{ justifyContent: 'center', gap: 6 }}>

@@ -331,6 +331,46 @@ try {
     assert.ok(listRes.data.loggedInUsersCount >= 1);
   });
 
+  await test('user auth: unique username stored in DB, rejects duplicate, and shares profile across logins', async () => {
+    const reg = await req('/api/auth/register', {
+      method: 'POST',
+      body: {
+        username: 'Amar',
+        password: 'amar-secret-password',
+        age: '27',
+        heightCm: '172',
+        weightKg: '68',
+      },
+    });
+    assert.equal(reg.status, 201);
+    const amarId = reg.data.user.id;
+
+    // Duplicate username (case-insensitive) rejected with 409
+    const dup = await req('/api/auth/register', {
+      method: 'POST',
+      body: { username: 'amar', password: 'another-password' },
+    });
+    assert.equal(dup.status, 409);
+
+    // Wrong password rejected with 401
+    const badLogin = await req('/api/auth/login', {
+      method: 'POST',
+      body: { username: 'Amar', password: 'wrong-password' },
+    });
+    assert.equal(badLogin.status, 401);
+
+    // Logging in from another device returns same user ID & profile
+    const login = await req('/api/auth/login', {
+      method: 'POST',
+      body: { username: 'amar', password: 'amar-secret-password' },
+    });
+    assert.equal(login.status, 200);
+    assert.equal(login.data.user.id, amarId);
+    assert.equal(login.data.user.age, '27');
+    assert.equal(login.data.user.heightCm, '172');
+    assert.equal(login.data.user.weightKg, '68');
+  });
+
   console.log(`\n${passed} dual-chat & security tests passed.`);
 } finally {
   server.close();

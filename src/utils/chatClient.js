@@ -121,6 +121,33 @@ export async function ensureUserChatSession(displayName = 'Wellness Guest') {
   return data.token;
 }
 
+export async function registerUserAccount({ username, password, age = '', heightCm = '', weightKg = '' }) {
+  const data = await apiFetch('/api/auth/register', {
+    method: 'POST',
+    body: { username, password, age, heightCm, weightKg },
+  });
+  window.localStorage.setItem(USER_TOKEN_KEY, data.token);
+  window.localStorage.setItem(USER_ID_KEY, data.user.id);
+  return data;
+}
+
+export async function loginUserAccount({ username, password }) {
+  const data = await apiFetch('/api/auth/login', {
+    method: 'POST',
+    body: { username, password },
+  });
+  window.localStorage.setItem(USER_TOKEN_KEY, data.token);
+  window.localStorage.setItem(USER_ID_KEY, data.user.id);
+  return data;
+}
+
+export async function resetUserAccountPassword({ username, newPassword }) {
+  return apiFetch('/api/auth/reset-password', {
+    method: 'POST',
+    body: { username, newPassword },
+  });
+}
+
 export async function signInAdmin(adminCode, displayName = 'admin') {
   const data = await apiFetch('/api/auth/admin', {
     method: 'POST',

@@ -3,11 +3,21 @@ PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
+  username TEXT,
   display_name TEXT NOT NULL DEFAULT 'Guest',
   role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   account_status TEXT NOT NULL DEFAULT 'active' CHECK (account_status IN ('active', 'suspended')),
+  password_salt TEXT,
+  password_hash TEXT,
+  age TEXT DEFAULT '',
+  height_cm TEXT DEFAULT '',
+  weight_kg TEXT DEFAULT '',
   created_at TEXT NOT NULL
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_unique
+  ON users(LOWER(username))
+  WHERE username IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,

@@ -162,6 +162,156 @@ export function createChatServer({
         return;
       }
 
+      // Register unique user account in database
+      if (req.method === 'POST' && pathName === '/api/auth/register') {
+        const body = await readJsonBody(req);
+        const username = cleanStr(body.username, 40);
+        const password = typeof body.password === 'string' ? body.password : '';
+        if (username.length < 2) {
+          sendJson(res, 400, { error: 'Username must be at least 2 characters.' }, corsOrigin);
+          return;
+        }
+        if (password.length < 6 || password.length > 64) {
+          sendJson(res, 400, { error: 'Password must be 6 to 64 characters.' }, corsOrigin);
+          return;
+        }
+
+        const existing = db
+          .prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?)')
+          .get(username);
+        if (existing) {
+          sendJson(
+            res,
+            409,
+            { error: 'Username is already taken. Please sign in or choose another username.' },
+            corsOrigin
+          );
+          return;
+        }
+
+        const userId = generateId('usr');
+        const { salt, hash } = hashPassword(password);
+        const age = cleanStr(String(body.age || ''), 10);
+        const heightCm = cleanStr(String(body.heightCm || ''), 10);
+        const weightKg = cleanStr(String(body.weightKg || ''), 10);
+        const now = new Date().toISOString();
+
+        db.prepare(
+          `INSERT INTO users (id, username, display_name, role, account_status, password_salt, password_hash, age, height_cm, weight_kg, created_at)
+           VALUES (?, ?, ?, 'user', 'active', ?, ?, ?, ?, ?, ?)`
+        ).run(userId, username, username, salt, hash, age, heightCm, weightKg, now);
+
+        const session = createSession(db, userId, 'user');
+        sendJson(
+          res,
+          201,
+          {
+            token: session.token,
+            expiresAt: session.expiresAt,
+            user: {
+              id: userId,
+              username,
+              displayName: username,
+              role: 'user',
+              age,
+              heightCm,
+              weightKg,
+            },
+          },
+          corsOrigin
+        );
+        return;
+      }
+
+      // Login with unique username & password against database
+      if (req.method === 'POST' && pathName === '/api/auth/login') {
+        const body = await readJsonBody(req);
+        const username = cleanStr(body.username, 40);
+        const password = typeof body.password === 'string' ? body.password : '';
+        if (!username || !password) {
+          sendJson(res, 400, { error: 'Username and password are required.' }, corsOrigin);
+          return;
+        }
+
+        const row = db
+          .prepare(
+            `SELECT id, username, display_name, password_salt, password_hash, age, height_cm, weight_kg, account_status
+             FROM users
+             WHERE LOWER(username) = LOWER(?) AND role = 'user'`
+          )
+          .get(username);
+
+        if (!row || !row.password_salt || !row.password_hash) {
+          sendJson(
+            res,
+            401,
+            { error: 'Account not found. Please register first or check your username.' },
+            corsOrigin
+          );
+          return;
+        }
+        if (row.account_status !== 'active') {
+          sendJson(res, 403, { error: 'Account is not active.' }, corsOrigin);
+          return;
+        }
+        if (!verifyPassword(password, row.password_salt, row.password_hash)) {
+          sendJson(res, 401, { error: 'Incorrect password.' }, corsOrigin);
+          return;
+        }
+
+        const session = createSession(db, row.id, 'user');
+        sendJson(
+          res,
+          200,
+          {
+            token: session.token,
+            expiresAt: session.expiresAt,
+            user: {
+              id: row.id,
+              username: row.username,
+              displayName: row.display_name,
+              role: 'user',
+              age: row.age || '',
+              heightCm: row.height_cm || '',
+              weightKg: row.weight_kg || '',
+            },
+          },
+          corsOrigin
+        );
+        return;
+      }
+
+      // Reset registered user password in database
+      if (req.method === 'POST' && pathName === '/api/auth/reset-password') {
+        const body = await readJsonBody(req);
+        const username = cleanStr(body.username, 40);
+        const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+        if (!username || newPassword.length < 6 || newPassword.length > 64) {
+          sendJson(
+            res,
+            400,
+            { error: 'Valid username and new password (6–64 chars) are required.' },
+            corsOrigin
+          );
+          return;
+        }
+        const row = db
+          .prepare("SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND role = 'user'")
+          .get(username);
+        if (!row) {
+          sendJson(res, 404, { error: 'User account not found.' }, corsOrigin);
+          return;
+        }
+        const { salt, hash } = hashPassword(newPassword);
+        db.prepare('UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?').run(
+          salt,
+          hash,
+          row.id
+        );
+        sendJson(res, 200, { ok: true }, corsOrigin);
+        return;
+      }
+
       // Create or resume regular user session
       if (req.method === 'POST' && pathName === '/api/auth/session') {
         const body = await readJsonBody(req);
