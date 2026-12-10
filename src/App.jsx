@@ -225,8 +225,11 @@ export default function App() {
     Boolean
   ).length;
 
+  const lastStepGoalNotifiedDayRef = useRef('');
+
   const handleAddSteps = useCallback(
     (steps, source = 'device') => {
+      let reachedGoal = false;
       setStepsByDay((prev) => {
         const current = prev[todayKey] || [];
         let nextList;
@@ -267,24 +270,35 @@ export default function App() {
         const newTotal = nextList.reduce((s, e) => s + Number(e.steps || 0), 0);
         const prevTotal = current.reduce((s, e) => s + Number(e.steps || 0), 0);
         if (prevTotal < profile.stepGoal && newTotal >= profile.stepGoal) {
-          sendWellnessNotification(
-            'Step Goal Reached!',
-            `You reached your ${profile.stepGoal.toLocaleString()} step goal today.`,
-            setToast
-          );
+          reachedGoal = true;
         }
         return { ...prev, [todayKey]: nextList };
       });
+      if (reachedGoal && lastStepGoalNotifiedDayRef.current !== todayKey) {
+        lastStepGoalNotifiedDayRef.current = todayKey;
+        sendWellnessNotification(
+          'Step Goal Reached!',
+          `You reached your ${profile.stepGoal.toLocaleString()} step goal today.`,
+          setToast
+        );
+      }
     },
     [todayKey, profile.stepGoal, setStepsByDay]
   );
 
   const [debugStepPanel, setDebugStepPanel] = useState(false);
 
+  const handleDetectedStep = useCallback(
+    (stepsAdded) => {
+      handleAddSteps(stepsAdded, 'device');
+    },
+    [handleAddSteps]
+  );
+
   const stepCounter = useStepCounter({
     enabled: Boolean(isLoggedIn && !locked),
     debugEnabled: debugStepPanel,
-    onStep: (stepsAdded) => handleAddSteps(stepsAdded, 'device'),
+    onStep: handleDetectedStep,
   });
 
   const handleAddWater = useCallback(
@@ -922,6 +936,7 @@ export default function App() {
             stepDebugData={stepCounter.debugData}
             debugStepPanel={debugStepPanel}
             onToggleStepDebug={() => setDebugStepPanel((v) => !v)}
+            getStepDebugLog={stepCounter.getDebugLogText}
             onAddWater={handleAddWater}
             onEditWaterEntry={handleEditWaterEntry}
             onRemoveWaterEntry={handleRemoveWaterEntry}

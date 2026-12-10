@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Footprints, Smartphone, Target, RotateCcw, Bug, Pause, Play } from 'lucide-react';
+import { Footprints, Smartphone, Target, RotateCcw, Bug, Pause, Play, Copy } from 'lucide-react';
 import { CircularProgress } from './ProgressCard';
 import { formatTimeShort } from '../utils/dateKey';
 import { STEP_DETECTOR_CONFIG } from '../hooks/useStepCounter';
@@ -18,8 +18,10 @@ export default function StepTracker({
   stepDebugData,
   debugStepPanel = false,
   onToggleStepDebug,
+  getStepDebugLog,
 }) {
   const [goalInput, setGoalInput] = useState(String(goalSteps || DEFAULT_STEP_GOAL));
+  const [copiedLog, setCopiedLog] = useState(false);
 
   const totalSteps = entries.reduce((sum, item) => sum + Number(item.steps || 0), 0);
   const pct = Math.min(100, Math.round((totalSteps / Math.max(1, goalSteps)) * 100));
@@ -111,7 +113,24 @@ export default function StepTracker({
             fontSize: '0.74rem',
           }}
         >
-          <div style={{ fontWeight: 700 }}>Step Detector Debug</div>
+          <div className="row-between">
+            <div style={{ fontWeight: 700 }}>Step Detector Debug (last 30s)</div>
+            {getStepDebugLog ? (
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ padding: '2px 8px', fontSize: '0.7rem' }}
+                onClick={() => {
+                  const text = getStepDebugLog();
+                  navigator.clipboard?.writeText(text).catch(() => {});
+                  setCopiedLog(true);
+                  window.setTimeout(() => setCopiedLog(false), 1800);
+                }}
+              >
+                <Copy size={11} /> {copiedLog ? 'Copied!' : 'Copy log'}
+              </button>
+            ) : null}
+          </div>
           <div className="row-between">
             <span>Linear Accel:</span>
             <strong>{Number(stepDebugData.accel || 0).toFixed(2)} m/s²</strong>

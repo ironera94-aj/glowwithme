@@ -25,6 +25,7 @@ export default function Activity({
   stepDebugData,
   debugStepPanel,
   onToggleStepDebug,
+  getStepDebugLog,
   onAddWater,
   onEditWaterEntry,
   onRemoveWaterEntry,
@@ -88,6 +89,7 @@ export default function Activity({
         stepDebugData={stepDebugData}
         debugStepPanel={debugStepPanel}
         onToggleStepDebug={onToggleStepDebug}
+        getStepDebugLog={getStepDebugLog}
       />
 
       <WaterTracker
