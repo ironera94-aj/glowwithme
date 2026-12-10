@@ -117,7 +117,7 @@ export function createStepDetector(config = STEP_DETECTOR_CONFIG) {
         verticalAccel = lz;
       }
     } else {
-      verticalAccel = z;
+      verticalAccel = Math.sqrt(x * x + y * y + z * z);
     }
 
     const sAlpha = dtMs / (config.SMOOTH_TAU_MS + dtMs);
@@ -270,7 +270,7 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
   }, [debugEnabled]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) return undefined;
+    if (typeof window === 'undefined' || !Capacitor.isNativePlatform() || !enabled) return undefined;
     let active = true;
     (async () => {
       try {
@@ -282,14 +282,18 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
           return;
         }
         setSourceMode('native');
-        const perm = await CapacitorPedometer.checkPermissions();
+        let perm = await CapacitorPedometer.checkPermissions();
         if (!active) return;
+        if (perm?.activityRecognition === 'prompt' || perm?.activityRecognition === 'prompt-with-rationale') {
+          perm = await CapacitorPedometer.requestPermissions();
+          if (!active) return;
+        }
         if (perm?.activityRecognition === 'granted') {
           setStatus('active');
-        } else if (perm?.activityRecognition === 'denied') {
-          setStatus('denied');
         } else {
-          setStatus('prompt');
+          // Fallback to devicemotion walking detector if native permission is denied
+          setSourceMode('web');
+          setStatus('DeviceMotionEvent' in window ? 'active' : 'denied');
         }
       } catch {
         if (!active) return;
@@ -300,7 +304,7 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
     return () => {
       active = false;
     };
-  }, []);
+  }, [enabled]);
 
   const requestPermission = useCallback(async () => {
     if (typeof window === 'undefined') {
@@ -523,6 +527,7 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
 
   return {
     status,
+    sourceMode,
     isListening,
     requestPermission,
     start: () => setManuallyPaused(false),

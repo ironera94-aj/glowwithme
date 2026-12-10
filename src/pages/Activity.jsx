@@ -16,8 +16,10 @@ export default function Activity({
   completedMeals,
   reminders,
   onAddSteps,
+  onResetStepsToday,
   onUpdateStepGoal,
   accelerometerStatus,
+  stepSourceMode,
   onRequestAccelerometer,
   isStepListening,
   onStartStepCounter,
@@ -80,8 +82,10 @@ export default function Activity({
         goalSteps={profile.stepGoal}
         entries={todayStepsEntries}
         onAddSteps={onAddSteps}
+        onResetStepsToday={onResetStepsToday}
         onUpdateStepGoal={onUpdateStepGoal}
         accelerometerStatus={accelerometerStatus}
+        stepSourceMode={stepSourceMode}
         onRequestAccelerometer={onRequestAccelerometer}
         isStepListening={isStepListening}
         onStartStepCounter={onStartStepCounter}

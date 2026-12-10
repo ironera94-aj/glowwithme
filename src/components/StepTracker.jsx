@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Footprints, Smartphone, Target, RotateCcw, Bug, Pause, Play, Copy } from 'lucide-react';
 import { CircularProgress } from './ProgressCard';
 import { formatTimeShort } from '../utils/dateKey';
@@ -9,8 +9,10 @@ const DEFAULT_STEP_GOAL = 6000;
 export default function StepTracker({
   goalSteps,
   entries,
+  onResetStepsToday,
   onUpdateStepGoal,
   accelerometerStatus = 'active',
+  stepSourceMode = 'web',
   onRequestAccelerometer,
   isStepListening = true,
   onStartStepCounter,
@@ -21,7 +23,12 @@ export default function StepTracker({
   getStepDebugLog,
 }) {
   const [goalInput, setGoalInput] = useState(String(goalSteps || DEFAULT_STEP_GOAL));
+  const [targetNotice, setTargetNotice] = useState('');
   const [copiedLog, setCopiedLog] = useState(false);
+
+  useEffect(() => {
+    setGoalInput(String(goalSteps || DEFAULT_STEP_GOAL));
+  }, [goalSteps]);
 
   const totalSteps = entries.reduce((sum, item) => sum + Number(item.steps || 0), 0);
   const pct = Math.min(100, Math.round((totalSteps / Math.max(1, goalSteps)) * 100));
@@ -30,21 +37,28 @@ export default function StepTracker({
   const handleSetGoal = (e) => {
     e.preventDefault();
     const parsed = Number(goalInput);
-    if (!Number.isFinite(parsed) || parsed < 500 || parsed > 50000) return;
+    if (!Number.isFinite(parsed) || parsed < 500 || parsed > 50000) {
+      setTargetNotice('Please enter a daily target between 500 and 50,000 steps.');
+      return;
+    }
     const next = Math.round(parsed);
     onUpdateStepGoal?.(next);
     setGoalInput(String(next));
+    setTargetNotice(`Daily step target updated to ${next.toLocaleString()} steps.`);
   };
 
   const handleResetGoal = () => {
     onUpdateStepGoal?.(DEFAULT_STEP_GOAL);
     setGoalInput(String(DEFAULT_STEP_GOAL));
+    setTargetNotice(`Daily step target reset to ${DEFAULT_STEP_GOAL.toLocaleString()} steps.`);
   };
 
   const statusLabel =
     accelerometerStatus === 'active'
       ? isStepListening
-        ? 'Walking Detector Active'
+        ? stepSourceMode === 'native'
+          ? 'Native Pedometer Active'
+          : 'Walking Detector Active'
         : 'Paused'
       : accelerometerStatus === 'prompt'
         ? 'Permission Needed'
@@ -222,6 +236,11 @@ export default function StepTracker({
               Set Target
             </button>
           </div>
+          {targetNotice ? (
+            <p className="muted-note" style={{ color: 'var(--accent-mint)', fontSize: '0.73rem' }}>
+              {targetNotice}
+            </p>
+          ) : null}
         </form>
       ) : null}
 
@@ -230,10 +249,22 @@ export default function StepTracker({
           <div>
             <strong>{totalSteps.toLocaleString()} steps today</strong>{' '}
             <span className="pill-badge" style={{ fontSize: '0.64rem', padding: '2px 7px' }}>
-              Phone Accelerometer
+              {stepSourceMode === 'native' ? 'Native Pedometer' : 'Phone Accelerometer'}
             </span>
           </div>
-          <span className="muted-note">{formatTimeShort(latestEntry.timestamp)}</span>
+          <div className="row-center" style={{ gap: 8 }}>
+            <span className="muted-note">{formatTimeShort(latestEntry.timestamp)}</span>
+            {onResetStepsToday ? (
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ padding: '2px 7px', fontSize: '0.7rem', color: 'var(--danger-text)' }}
+                onClick={onResetStepsToday}
+              >
+                <RotateCcw size={11} /> Reset Steps
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : (
         <p className="muted-note">

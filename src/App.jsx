@@ -288,6 +288,13 @@ export default function App() {
     [todayKey, profile.stepGoal, setStepsByDay]
   );
 
+  const handleResetStepsToday = useCallback(() => {
+    setStepsByDay((prev) => ({
+      ...prev,
+      [todayKey]: [],
+    }));
+  }, [todayKey, setStepsByDay]);
+
   const [debugStepPanel, setDebugStepPanel] = useState(false);
 
   const handleDetectedStep = useCallback(
@@ -929,8 +936,10 @@ export default function App() {
             completedMeals={completedMeals}
             reminders={reminders}
             onAddSteps={handleAddSteps}
+            onResetStepsToday={handleResetStepsToday}
             onUpdateStepGoal={(nextGoal) => handleUpdateProfile({ stepGoal: nextGoal })}
             accelerometerStatus={stepCounter.status}
+            stepSourceMode={stepCounter.sourceMode}
             onRequestAccelerometer={stepCounter.requestPermission}
             isStepListening={stepCounter.isListening}
             onStartStepCounter={stepCounter.start}
