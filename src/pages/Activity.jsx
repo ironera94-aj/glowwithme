@@ -19,6 +19,12 @@ export default function Activity({
   onUpdateStepGoal,
   accelerometerStatus,
   onRequestAccelerometer,
+  isStepListening,
+  onStartStepCounter,
+  onStopStepCounter,
+  stepDebugData,
+  debugStepPanel,
+  onToggleStepDebug,
   onAddWater,
   onEditWaterEntry,
   onRemoveWaterEntry,
@@ -76,6 +82,12 @@ export default function Activity({
         onUpdateStepGoal={onUpdateStepGoal}
         accelerometerStatus={accelerometerStatus}
         onRequestAccelerometer={onRequestAccelerometer}
+        isStepListening={isStepListening}
+        onStartStepCounter={onStartStepCounter}
+        onStopStepCounter={onStopStepCounter}
+        stepDebugData={stepDebugData}
+        debugStepPanel={debugStepPanel}
+        onToggleStepDebug={onToggleStepDebug}
       />
 
       <WaterTracker

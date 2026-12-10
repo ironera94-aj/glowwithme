@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Footprints, Smartphone, Target, RotateCcw } from 'lucide-react';
+import { Footprints, Smartphone, Target, RotateCcw, Bug, Pause, Play } from 'lucide-react';
 import { CircularProgress } from './ProgressCard';
 import { formatTimeShort } from '../utils/dateKey';
+import { STEP_DETECTOR_CONFIG } from '../hooks/useStepCounter';
 
 const DEFAULT_STEP_GOAL = 6000;
 
@@ -11,6 +12,12 @@ export default function StepTracker({
   onUpdateStepGoal,
   accelerometerStatus = 'active',
   onRequestAccelerometer,
+  isStepListening = true,
+  onStartStepCounter,
+  onStopStepCounter,
+  stepDebugData,
+  debugStepPanel = false,
+  onToggleStepDebug,
 }) {
   const [goalInput, setGoalInput] = useState(String(goalSteps || DEFAULT_STEP_GOAL));
 
@@ -34,7 +41,9 @@ export default function StepTracker({
 
   const statusLabel =
     accelerometerStatus === 'active'
-      ? 'Accelerometer Active'
+      ? isStepListening
+        ? 'Walking Detector Active'
+        : 'Paused'
       : accelerometerStatus === 'prompt'
         ? 'Permission Needed'
         : accelerometerStatus === 'denied'
@@ -43,27 +52,89 @@ export default function StepTracker({
 
   return (
     <div className="glass-card stack-md">
-      <div className="row-between">
+      <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="row-center">
           <Footprints size={19} color="var(--section-activity)" />
           <h3 className="section-title">Daily Step Tracker</h3>
         </div>
-        {accelerometerStatus === 'prompt' && onRequestAccelerometer ? (
-          <button
-            type="button"
-            className="btn-secondary"
-            style={{ padding: '6px 11px', fontSize: '0.75rem' }}
-            onClick={onRequestAccelerometer}
-          >
-            <Smartphone size={13} /> Enable Accelerometer
-          </button>
-        ) : (
-          <span className="pill-badge" style={{ fontSize: '0.72rem' }}>
-            <Smartphone size={12} style={{ marginRight: 4 }} />
-            {statusLabel}
-          </span>
-        )}
+        <div className="row-center" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {accelerometerStatus === 'prompt' && onRequestAccelerometer ? (
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ padding: '6px 11px', fontSize: '0.75rem' }}
+              onClick={onRequestAccelerometer}
+            >
+              <Smartphone size={13} /> Enable Accelerometer
+            </button>
+          ) : (
+            <span className="pill-badge" style={{ fontSize: '0.72rem' }}>
+              <Smartphone size={12} style={{ marginRight: 4 }} />
+              {statusLabel}
+            </span>
+          )}
+
+          {accelerometerStatus === 'active' && onStartStepCounter && onStopStepCounter ? (
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ padding: '5px 8px', fontSize: '0.72rem' }}
+              onClick={isStepListening ? onStopStepCounter : onStartStepCounter}
+              aria-label={isStepListening ? 'Pause step counting' : 'Resume step counting'}
+            >
+              {isStepListening ? <Pause size={12} /> : <Play size={12} />}
+              {isStepListening ? 'Pause' : 'Resume'}
+            </button>
+          ) : null}
+
+          {onToggleStepDebug ? (
+            <button
+              type="button"
+              className={`filter-chip ${debugStepPanel ? 'active' : ''}`}
+              style={{ padding: '4px 9px', fontSize: '0.71rem' }}
+              onClick={onToggleStepDebug}
+            >
+              <Bug size={12} style={{ marginRight: 4 }} />
+              {debugStepPanel ? 'Hide Debug' : 'Debug'}
+            </button>
+          ) : null}
+        </div>
       </div>
+
+      {debugStepPanel && stepDebugData ? (
+        <div
+          className="stack-sm"
+          style={{
+            padding: 10,
+            borderRadius: 12,
+            background: 'var(--champagne-soft)',
+            fontSize: '0.74rem',
+          }}
+        >
+          <div style={{ fontWeight: 700 }}>Step Detector Debug</div>
+          <div className="row-between">
+            <span>Linear Accel:</span>
+            <strong>{Number(stepDebugData.accel || 0).toFixed(2)} m/s²</strong>
+          </div>
+          <div className="row-between">
+            <span>Rotation Rate:</span>
+            <strong>{Math.round(Number(stepDebugData.rotation || 0))} deg/s</strong>
+          </div>
+          <div className="row-between">
+            <span>Walking Streak:</span>
+            <strong>
+              {stepDebugData.streak} / {STEP_DETECTOR_CONFIG.STREAK_REQUIRED}
+            </strong>
+          </div>
+          <div className="row-between">
+            <span>Session Steps:</span>
+            <strong>{stepDebugData.sessionSteps}</strong>
+          </div>
+          <div className="muted-note" style={{ fontSize: '0.7rem' }}>
+            Status: {stepDebugData.reason}
+          </div>
+        </div>
+      ) : null}
 
       <div className="row-between" style={{ gap: 16 }}>
         <CircularProgress
@@ -91,7 +162,7 @@ export default function StepTracker({
               ? 'Open on a mobile device with an accelerometer to count steps automatically.'
               : accelerometerStatus === 'denied'
                 ? 'Enable Motion & Orientation Access in your phone browser settings to count steps.'
-                : 'Counting every step automatically using your phone accelerometer.'}
+                : `Counts steady walking automatically after ${STEP_DETECTOR_CONFIG.STREAK_REQUIRED} consecutive steps (ignores shaking & flicks).`}
           </p>
         </div>
       </div>
@@ -143,7 +214,7 @@ export default function StepTracker({
         </div>
       ) : (
         <p className="muted-note">
-          Walk with your phone to start counting steps automatically via accelerometer.
+          Walk steadily with your phone to start counting steps automatically.
         </p>
       )}
     </div>

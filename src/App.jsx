@@ -26,7 +26,7 @@ import {
   connectChatWebSocket,
 } from './utils/chatClient';
 import { useLocalStorage } from './hooks/useLocalStorage';
-import { useAccelerometerSteps } from './hooks/useAccelerometerSteps';
+import { useStepCounter } from './hooks/useStepCounter';
 import { getTodayKey, getISTHourMinute } from './utils/dateKey';
 import { fetchMealPlanFromPublic } from './utils/mealPlanLoader';
 import { sendWellnessNotification } from './utils/notifications';
@@ -279,9 +279,12 @@ export default function App() {
     [todayKey, profile.stepGoal, setStepsByDay]
   );
 
-  const accelerometer = useAccelerometerSteps({
+  const [debugStepPanel, setDebugStepPanel] = useState(false);
+
+  const stepCounter = useStepCounter({
     enabled: Boolean(isLoggedIn && !locked),
-    onStep: () => handleAddSteps(1, 'device'),
+    debugEnabled: debugStepPanel,
+    onStep: (stepsAdded) => handleAddSteps(stepsAdded, 'device'),
   });
 
   const handleAddWater = useCallback(
@@ -911,8 +914,14 @@ export default function App() {
             reminders={reminders}
             onAddSteps={handleAddSteps}
             onUpdateStepGoal={(nextGoal) => handleUpdateProfile({ stepGoal: nextGoal })}
-            accelerometerStatus={accelerometer.status}
-            onRequestAccelerometer={accelerometer.requestPermission}
+            accelerometerStatus={stepCounter.status}
+            onRequestAccelerometer={stepCounter.requestPermission}
+            isStepListening={stepCounter.isListening}
+            onStartStepCounter={stepCounter.start}
+            onStopStepCounter={stepCounter.stop}
+            stepDebugData={stepCounter.debugData}
+            debugStepPanel={debugStepPanel}
+            onToggleStepDebug={() => setDebugStepPanel((v) => !v)}
             onAddWater={handleAddWater}
             onEditWaterEntry={handleEditWaterEntry}
             onRemoveWaterEntry={handleRemoveWaterEntry}
