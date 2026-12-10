@@ -23,9 +23,15 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
   const [hasMore, setHasMore] = useState(false);
 
   const wsRef = useRef(null);
-  const bottomRef = useRef(null);
+  const scrollContainerRef = useRef(null);
+  const onNotifyReplyRef = useRef(onNotifyReply);
+  const lastTypingSentRef = useRef(0);
   const activeConvIdRef = useRef(null);
   activeConvIdRef.current = activeConv?.id || null;
+
+  useEffect(() => {
+    onNotifyReplyRef.current = onNotifyReply;
+  }, [onNotifyReply]);
 
   const loadMessages = useCallback(async (tok, convId, before = '') => {
     const query = before ? `?limit=25&before=${encodeURIComponent(before)}` : '?limit=25';
@@ -141,7 +147,7 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
             }));
           }
           if (evt.message.sender_role === 'admin') {
-            onNotifyReply?.({
+            onNotifyReplyRef.current?.({
               title: 'Support Reply',
               body:
                 evt.message.message_content?.slice(0, 80) ||
@@ -153,7 +159,7 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
     });
     wsRef.current = client;
     return () => client?.close();
-  }, [token, onNotifyReply]);
+  }, [token]);
 
   useEffect(() => {
     if (activeConv?.id && wsRef.current) {
@@ -162,7 +168,10 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
   }, [activeConv?.id]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = scrollContainerRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [messages.length]);
 
   const handleSelectConversation = async (conv) => {
@@ -392,7 +401,7 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
             ) : null}
           </div>
 
-          <div className="chat-messages-scroll">
+          <div ref={scrollContainerRef} className="chat-messages-scroll">
             {hasMore && activeConv ? (
               <button
                 type="button"
@@ -432,7 +441,6 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
             )}
 
             {adminTyping ? <div className="typing-dots">Administrator is typing...</div> : null}
-            <div ref={bottomRef} />
           </div>
 
           <form className="chat-composer" onSubmit={handleSend}>
@@ -449,11 +457,15 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
               onChange={(e) => {
                 setDraft(e.target.value);
                 if (activeConv?.id) {
-                  wsRef.current?.send({
-                    type: 'typing',
-                    conversationId: activeConv.id,
-                    isTyping: e.target.value.length > 0,
-                  });
+                  const now = Date.now();
+                  if (!e.target.value.length || now - lastTypingSentRef.current > 1500) {
+                    lastTypingSentRef.current = now;
+                    wsRef.current?.send({
+                      type: 'typing',
+                      conversationId: activeConv.id,
+                      isTyping: e.target.value.length > 0,
+                    });
+                  }
                 }
               }}
             />

@@ -40,7 +40,7 @@ export default function BloomAIChat({
   const [errorMsg, setErrorMsg] = useState('');
   const [copiedId, setCopiedId] = useState('');
 
-  const bottomRef = useRef(null);
+  const scrollContainerRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -70,7 +70,10 @@ export default function BloomAIChat({
   }, [profileName]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = scrollContainerRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [messages.length, loadingReply]);
 
   const requireToken = async () => {
@@ -332,7 +335,7 @@ export default function BloomAIChat({
             ) : null}
           </div>
 
-          <div className="chat-messages-scroll">
+          <div ref={scrollContainerRef} className="chat-messages-scroll">
             {messages.length === 0 ? (
               <div className="stack-md" style={{ marginTop: 8 }}>
                 <p className="subtitle">
@@ -409,7 +412,6 @@ export default function BloomAIChat({
             )}
 
             {loadingReply ? <div className="typing-dots">Bloom AI is thinking...</div> : null}
-            <div ref={bottomRef} />
           </div>
 
           {errorMsg ? (

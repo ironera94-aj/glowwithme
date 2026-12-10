@@ -45,8 +45,15 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
   const [unreadMap, setUnreadMap] = useState({});
 
   const wsRef = useRef(null);
+  const scrollContainerRef = useRef(null);
+  const onNotifyAssignmentRef = useRef(onNotifyAssignment);
+  const lastTypingSentRef = useRef(0);
   const activeConvIdRef = useRef(null);
   activeConvIdRef.current = activeConv?.id || null;
+
+  useEffect(() => {
+    onNotifyAssignmentRef.current = onNotifyAssignment;
+  }, [onNotifyAssignment]);
 
   const loadConversations = useCallback(async (tok, filter, q) => {
     const params = new URLSearchParams();
@@ -83,12 +90,24 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
         setAuthError('Admin session expired or server restarted. Please sign in again.');
       }
     };
+    loadConversations(adminToken, statusFilter, searchQuery).catch(handleAuthExpiry);
+    return undefined;
+  }, [adminToken, statusFilter, searchQuery, loadConversations]);
+
+  useEffect(() => {
+    if (!adminToken) return undefined;
+    const handleAuthExpiry = (err) => {
+      if (err?.status === 401 || err?.status === 403) {
+        clearAdminToken();
+        setAdminToken('');
+        setAuthError('Admin session expired or server restarted. Please sign in again.');
+      }
+    };
     apiFetch('/api/admin/presence', {
       method: 'POST',
       token: adminToken,
       body: { status: 'online' },
     }).catch(handleAuthExpiry);
-    loadConversations(adminToken, statusFilter, searchQuery).catch(handleAuthExpiry);
 
     const client = connectChatWebSocket(adminToken, {
       onEvent: (evt) => {
@@ -98,7 +117,7 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
             ...prev,
             [evt.conversation.id]: (prev[evt.conversation.id] || 0) + 1,
           }));
-          onNotifyAssignment?.({
+          onNotifyAssignmentRef.current?.({
             title: 'New Support Chat',
             body: `${evt.conversation.user_name || 'A user'} started a chat conversation.`,
           });
@@ -134,7 +153,7 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
             }));
           }
           if (evt.message.sender_role === 'user') {
-            onNotifyAssignment?.({
+            onNotifyAssignmentRef.current?.({
               title: 'New User Message',
               body: evt.message.message_content?.slice(0, 80) || 'A user sent a support message.',
             });
@@ -144,7 +163,14 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
     });
     wsRef.current = client;
     return () => client?.close();
-  }, [adminToken, statusFilter, searchQuery, loadConversations, onNotifyAssignment]);
+  }, [adminToken]);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages.length]);
 
   const handleAdminLogin = async (e) => {
     e.preventDefault();
@@ -534,7 +560,7 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
               ) : null}
             </div>
 
-            <div className="chat-messages-scroll">
+            <div ref={scrollContainerRef} className="chat-messages-scroll">
               {messages.map((m) => {
                 const isMine = m.sender_role === 'admin';
                 return (
@@ -574,11 +600,15 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
                 onChange={(e) => {
                   setReplyDraft(e.target.value);
                   if (activeConv?.id) {
-                    wsRef.current?.send({
-                      type: 'typing',
-                      conversationId: activeConv.id,
-                      isTyping: e.target.value.length > 0,
-                    });
+                    const now = Date.now();
+                    if (!e.target.value.length || now - lastTypingSentRef.current > 1500) {
+                      lastTypingSentRef.current = now;
+                      wsRef.current?.send({
+                        type: 'typing',
+                        conversationId: activeConv.id,
+                        isTyping: e.target.value.length > 0,
+                      });
+                    }
                   }
                 }}
               />
