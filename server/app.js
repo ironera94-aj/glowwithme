@@ -481,7 +481,16 @@ export function createChatServer({
               (r) => r.user_name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)
             );
           }
-          sendJson(res, 200, { conversations: rows }, corsOrigin);
+          const loggedInRow = db
+            .prepare(
+              `SELECT COUNT(DISTINCT user_id) as count
+               FROM sessions
+               WHERE role = 'user' AND expires_at > ?`
+            )
+            .get(new Date().toISOString());
+          const loggedInUsersCount = Number(loggedInRow?.count || 0);
+
+          sendJson(res, 200, { conversations: rows, loggedInUsersCount }, corsOrigin);
           return;
         }
 

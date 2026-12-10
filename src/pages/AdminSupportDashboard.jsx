@@ -9,8 +9,10 @@ import {
   LogOut,
   StickyNote,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { IOSGlassCard, IOSSegmentedControl } from '../components/IOSPrimitives';
+import PasswordInput from '../components/PasswordInput';
 import {
   apiFetch,
   getStoredAdminToken,
@@ -29,6 +31,7 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [availability, setAvailability] = useState('online');
   const [conversations, setConversations] = useState([]);
+  const [loggedInUsersCount, setLoggedInUsersCount] = useState(0);
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -46,6 +49,9 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
     if (q) params.set('q', q);
     const data = await apiFetch(`/api/admin/conversations?${params.toString()}`, { token: tok });
     setConversations(data.conversations || []);
+    if (typeof data.loggedInUsersCount === 'number') {
+      setLoggedInUsersCount(data.loggedInUsersCount);
+    }
   }, []);
 
   const loadThreadAndNotes = useCallback(async (tok, convId) => {
@@ -231,9 +237,7 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
             Enter your server-configured administrator access code (<code>ADMIN_ACCESS_CODE</code>)
             to manage user support conversations.
           </p>
-          <input
-            type="password"
-            className="input-glass"
+          <PasswordInput
             placeholder="Administrator access code"
             value={adminCode}
             onChange={(e) => setAdminCode(e.target.value)}
@@ -259,6 +263,10 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
           <ArrowLeft size={16} /> Support Center
         </button>
         <div className="row-center" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <span className="pill-badge" title="Active user sessions logged in">
+            <Users size={13} style={{ marginRight: 5 }} />
+            Users Logged In: {loggedInUsersCount}
+          </span>
           <IOSSegmentedControl
             ariaLabel="Admin availability"
             value={availability}

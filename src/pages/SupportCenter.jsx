@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Headset, Sparkles, Shield, ArrowRight, Wifi } from 'lucide-react';
 import { IOSGlassCard } from '../components/IOSPrimitives';
+import PasswordInput from '../components/PasswordInput';
 import {
   apiFetch,
   ensureUserChatSession,
@@ -255,9 +256,7 @@ export default function SupportCenter({
                 value={adminName}
                 onChange={(e) => setAdminName(e.target.value)}
               />
-              <input
-                type="password"
-                className="input-glass"
+              <PasswordInput
                 placeholder="Administrator access code"
                 value={adminCode}
                 onChange={(e) => setAdminCode(e.target.value)}

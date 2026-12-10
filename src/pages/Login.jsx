@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { ArrowRight, Sparkles, ShieldCheck, Shield, User, KeyRound } from 'lucide-react';
 import { LotusMoonIllustration } from '../components/WellnessIllustrations';
 import { IOSSegmentedControl } from '../components/IOSPrimitives';
-import { signInAdmin, resetAdminPassword } from '../utils/chatClient';
+import PasswordInput from '../components/PasswordInput';
+import { ensureUserChatSession, signInAdmin, resetAdminPassword } from '../utils/chatClient';
 import {
   hasUserPassword,
   setUserPassword,
@@ -54,11 +55,21 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
         await setUserPassword(userPass);
       }
 
+      ensureUserChatSession(name.trim()).catch(() => {});
+
       onCompleteLogin({
         name: name.trim(),
-        age: age ? String(age).trim() : '',
-        heightCm: heightCm ? String(heightCm).trim() : '',
-        weightKg: weightKg ? String(weightKg).trim() : '',
+        age: userHasExistingPass ? initialProfile?.age || '' : age ? String(age).trim() : '',
+        heightCm: userHasExistingPass
+          ? initialProfile?.heightCm || ''
+          : heightCm
+            ? String(heightCm).trim()
+            : '',
+        weightKg: userHasExistingPass
+          ? initialProfile?.weightKg || ''
+          : weightKg
+            ? String(weightKg).trim()
+            : '',
       });
     } catch (err) {
       setUserError(err.message || 'Unable to sign in.');
@@ -202,10 +213,8 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
                   <KeyRound size={12} /> Reset Password
                 </button>
               </div>
-              <input
+              <PasswordInput
                 id="login-user-pass"
-                type="password"
-                className="input-glass"
                 placeholder="Enter password"
                 value={userPass}
                 onChange={(e) => setUserPass(e.target.value)}
@@ -213,56 +222,60 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
               />
             </div>
 
-            <div className="quick-actions-row">
-              <div className="stack-sm">
-                <label className="muted-note" htmlFor="login-age" style={{ fontWeight: 600 }}>
-                  Age (optional)
-                </label>
-                <input
-                  id="login-age"
-                  type="number"
-                  min="13"
-                  max="110"
-                  className="input-glass"
-                  placeholder="Years"
-                  value={age}
-                  onChange={(e) => setAge(e.target.value)}
-                />
-              </div>
+            {!userHasExistingPass ? (
+              <>
+                <div className="quick-actions-row">
+                  <div className="stack-sm">
+                    <label className="muted-note" htmlFor="login-age" style={{ fontWeight: 600 }}>
+                      Age (optional)
+                    </label>
+                    <input
+                      id="login-age"
+                      type="number"
+                      min="13"
+                      max="110"
+                      className="input-glass"
+                      placeholder="Years"
+                      value={age}
+                      onChange={(e) => setAge(e.target.value)}
+                    />
+                  </div>
 
-              <div className="stack-sm">
-                <label className="muted-note" htmlFor="login-height" style={{ fontWeight: 600 }}>
-                  Height in cm (optional)
-                </label>
-                <input
-                  id="login-height"
-                  type="number"
-                  min="80"
-                  max="250"
-                  className="input-glass"
-                  placeholder="e.g. 162"
-                  value={heightCm}
-                  onChange={(e) => setHeightCm(e.target.value)}
-                />
-              </div>
-            </div>
+                  <div className="stack-sm">
+                    <label className="muted-note" htmlFor="login-height" style={{ fontWeight: 600 }}>
+                      Height in cm (optional)
+                    </label>
+                    <input
+                      id="login-height"
+                      type="number"
+                      min="80"
+                      max="250"
+                      className="input-glass"
+                      placeholder="e.g. 162"
+                      value={heightCm}
+                      onChange={(e) => setHeightCm(e.target.value)}
+                    />
+                  </div>
+                </div>
 
-            <div className="stack-sm">
-              <label className="muted-note" htmlFor="login-weight" style={{ fontWeight: 600 }}>
-                Weight in kg (optional)
-              </label>
-              <input
-                id="login-weight"
-                type="number"
-                min="25"
-                max="250"
-                step="0.1"
-                className="input-glass"
-                placeholder="e.g. 60"
-                value={weightKg}
-                onChange={(e) => setWeightKg(e.target.value)}
-              />
-            </div>
+                <div className="stack-sm">
+                  <label className="muted-note" htmlFor="login-weight" style={{ fontWeight: 600 }}>
+                    Weight in kg (optional)
+                  </label>
+                  <input
+                    id="login-weight"
+                    type="number"
+                    min="25"
+                    max="250"
+                    step="0.1"
+                    className="input-glass"
+                    placeholder="e.g. 60"
+                    value={weightKg}
+                    onChange={(e) => setWeightKg(e.target.value)}
+                  />
+                </div>
+              </>
+            ) : null}
 
             {userError ? (
               <p className="muted-note" style={{ color: 'var(--danger-text)' }}>
@@ -301,17 +314,13 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
                 Back to Login
               </button>
             </div>
-            <input
-              type="password"
-              className="input-glass"
+            <PasswordInput
               placeholder="New password (min 6 characters)"
               value={newUserPass}
               onChange={(e) => setNewUserPass(e.target.value)}
               required
             />
-            <input
-              type="password"
-              className="input-glass"
+            <PasswordInput
               placeholder="Confirm new password"
               value={confirmUserPass}
               onChange={(e) => setConfirmUserPass(e.target.value)}
@@ -363,10 +372,8 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
                   <KeyRound size={12} /> Reset Password
                 </button>
               </div>
-              <input
+              <PasswordInput
                 id="login-admin-code"
-                type="password"
-                className="input-glass"
                 placeholder="Enter administrator password"
                 value={adminCode}
                 onChange={(e) => setAdminCode(e.target.value)}
@@ -414,25 +421,19 @@ export default function Login({ initialProfile, onCompleteLogin, onAdminLoginSuc
                 Back to Login
               </button>
             </div>
-            <input
-              type="password"
-              className="input-glass"
+            <PasswordInput
               placeholder="Current administrator password / access code"
               value={currentAdminCode}
               onChange={(e) => setCurrentAdminCode(e.target.value)}
               required
             />
-            <input
-              type="password"
-              className="input-glass"
+            <PasswordInput
               placeholder="New password (6–64 characters)"
               value={newAdminCode}
               onChange={(e) => setNewAdminCode(e.target.value)}
               required
             />
-            <input
-              type="password"
-              className="input-glass"
+            <PasswordInput
               placeholder="Confirm new password"
               value={confirmAdminCode}
               onChange={(e) => setConfirmAdminCode(e.target.value)}
