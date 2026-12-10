@@ -10,6 +10,7 @@ import {
   StickyNote,
   Trash2,
   Users,
+  Bell,
 } from 'lucide-react';
 import { IOSGlassCard, IOSSegmentedControl } from '../components/IOSPrimitives';
 import PasswordInput from '../components/PasswordInput';
@@ -97,7 +98,10 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
             ...prev,
             [evt.conversation.id]: (prev[evt.conversation.id] || 0) + 1,
           }));
-          onNotifyAssignment?.();
+          onNotifyAssignment?.({
+            title: 'New Support Chat',
+            body: `${evt.conversation.user_name || 'A user'} started a chat conversation.`,
+          });
           return;
         }
         if (evt.type === 'conversation:deleted' && evt.conversationId) {
@@ -128,6 +132,12 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
               ...prev,
               [evt.conversationId]: (prev[evt.conversationId] || 0) + 1,
             }));
+          }
+          if (evt.message.sender_role === 'user') {
+            onNotifyAssignment?.({
+              title: 'New User Message',
+              body: evt.message.message_content?.slice(0, 80) || 'A user sent a support message.',
+            });
           }
         }
       },
@@ -304,6 +314,23 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
           <ArrowLeft size={16} /> Support Center
         </button>
         <div className="row-center" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {(() => {
+            const totalUnread = Object.values(unreadMap).reduce((s, n) => s + Number(n || 0), 0);
+            return (
+              <span
+                className="pill-badge"
+                style={
+                  totalUnread > 0
+                    ? { background: 'var(--primary)', color: '#FFFFFF', fontWeight: 700 }
+                    : undefined
+                }
+                title="Unread user messages & new conversations"
+              >
+                <Bell size={13} style={{ marginRight: 5 }} />
+                {totalUnread > 0 ? `${totalUnread} New Alert${totalUnread > 1 ? 's' : ''}` : 'No New Alerts'}
+              </span>
+            );
+          })()}
           <span className="pill-badge" title="Active user sessions logged in">
             <Users size={13} style={{ marginRight: 5 }} />
             Users Logged In: {loggedInUsersCount}

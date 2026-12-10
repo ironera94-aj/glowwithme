@@ -141,7 +141,12 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
             }));
           }
           if (evt.message.sender_role === 'admin') {
-            onNotifyReply?.();
+            onNotifyReply?.({
+              title: 'Support Reply',
+              body:
+                evt.message.message_content?.slice(0, 80) ||
+                'New reply from Human Support Representative.',
+            });
           }
         }
       },

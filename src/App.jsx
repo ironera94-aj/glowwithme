@@ -18,7 +18,13 @@ const SupportCenter = lazy(() => import('./pages/SupportCenter'));
 const HumanChat = lazy(() => import('./pages/HumanChat'));
 const BloomAIChat = lazy(() => import('./pages/BloomAIChat'));
 const AdminSupportDashboard = lazy(() => import('./pages/AdminSupportDashboard'));
-import { clearChatSessionTokens, logoutSessionTokens } from './utils/chatClient';
+import {
+  clearChatSessionTokens,
+  logoutSessionTokens,
+  getStoredAdminToken,
+  getStoredUserToken,
+  connectChatWebSocket,
+} from './utils/chatClient';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useAccelerometerSteps } from './hooks/useAccelerometerSteps';
 import { getTodayKey, getISTHourMinute } from './utils/dateKey';
@@ -493,6 +499,59 @@ export default function App() {
     window.location.reload();
   };
 
+  const [adminUnreadCount, setAdminUnreadCount] = useState(0);
+  const [userUnreadCount, setUserUnreadCount] = useState(0);
+  const adminToken = isLoggedIn ? getStoredAdminToken() : '';
+  const userToken = isLoggedIn && !adminToken ? getStoredUserToken() : '';
+
+  useEffect(() => {
+    if (!adminToken || (activeTab === 'support' && supportChannel === 'admin')) {
+      return undefined;
+    }
+    const client = connectChatWebSocket(adminToken, {
+      onEvent: (evt) => {
+        if (evt.type === 'conversation:new' && evt.conversation) {
+          setAdminUnreadCount((c) => c + 1);
+          sendWellnessNotification(
+            'New Support Chat',
+            `${evt.conversation.user_name || 'A user'} started a chat conversation.`,
+            setToast
+          );
+          return;
+        }
+        if (evt.type === 'message:new' && evt.message?.sender_role === 'user') {
+          setAdminUnreadCount((c) => c + 1);
+          sendWellnessNotification(
+            'New User Message',
+            evt.message.message_content?.slice(0, 80) || 'A user sent a support message.',
+            setToast
+          );
+        }
+      },
+    });
+    return () => client?.close();
+  }, [adminToken, activeTab, supportChannel]);
+
+  useEffect(() => {
+    if (!userToken || (activeTab === 'support' && supportChannel === 'human')) {
+      return undefined;
+    }
+    const client = connectChatWebSocket(userToken, {
+      onEvent: (evt) => {
+        if (evt.type === 'message:new' && evt.message?.sender_role === 'admin') {
+          setUserUnreadCount((c) => c + 1);
+          sendWellnessNotification(
+            'Support Reply',
+            evt.message.message_content?.slice(0, 80) ||
+              'Human Support Representative replied to your chat.',
+            setToast
+          );
+        }
+      },
+    });
+    return () => client?.close();
+  }, [userToken, activeTab, supportChannel]);
+
   const handleNavigate = (tab) => {
     setSelectedYogaPose(null);
     if (tab === 'support') {
@@ -574,16 +633,65 @@ export default function App() {
           </button>
 
           {isLoggedIn ? (
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ padding: '7px 12px', fontSize: '0.76rem', color: 'var(--danger-text)' }}
-              onClick={handleManualLogout}
-              aria-label="Log out"
-              title="Log Out"
-            >
-              <LogOut size={14} /> Log Out
-            </button>
+            <div className="row-center" style={{ gap: 8 }}>
+              {adminToken ? (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{
+                    padding: '7px 11px',
+                    fontSize: '0.76rem',
+                    borderColor: adminUnreadCount > 0 ? 'var(--primary)' : undefined,
+                    background: adminUnreadCount > 0 ? 'var(--champagne-soft)' : undefined,
+                    color: adminUnreadCount > 0 ? 'var(--primary)' : undefined,
+                  }}
+                  onClick={() => {
+                    setAdminUnreadCount(0);
+                    setSelectedYogaPose(null);
+                    setActiveTab('support');
+                    setSupportChannel('admin');
+                  }}
+                  aria-label="Open admin support notifications"
+                  title="Admin Support Notifications"
+                >
+                  <Bell size={14} />
+                  {adminUnreadCount > 0 ? ` ${adminUnreadCount} New` : ' Alerts'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{
+                    padding: '7px 11px',
+                    fontSize: '0.76rem',
+                    borderColor: userUnreadCount > 0 ? 'var(--primary)' : undefined,
+                    background: userUnreadCount > 0 ? 'var(--champagne-soft)' : undefined,
+                    color: userUnreadCount > 0 ? 'var(--primary)' : undefined,
+                  }}
+                  onClick={() => {
+                    setUserUnreadCount(0);
+                    setSelectedYogaPose(null);
+                    setActiveTab('support');
+                    setSupportChannel('human');
+                  }}
+                  aria-label="Open support chat notifications"
+                  title="Support Chat Notifications"
+                >
+                  <Bell size={14} />
+                  {userUnreadCount > 0 ? ` ${userUnreadCount} New` : ' Alerts'}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ padding: '7px 12px', fontSize: '0.76rem', color: 'var(--danger-text)' }}
+                onClick={handleManualLogout}
+                aria-label="Log out"
+                title="Log Out"
+              >
+                <LogOut size={14} /> Log Out
+              </button>
+            </div>
           ) : null}
         </div>
 
@@ -828,14 +936,15 @@ export default function App() {
           <HumanChat
             profileName={profile.name}
             onBack={() => setSupportChannel('center')}
-            onNotifyReply={() =>
+            onNotifyReply={(info) => {
+              setUserUnreadCount((c) => c + 1);
               sendWellnessNotification(
-                'GlowWithMe Support',
-                'New reply in your support conversation.',
+                info?.title || 'GlowWithMe Support',
+                info?.body || 'New reply in your support conversation.',
                 setToast,
                 { sensitive: true }
-              )
-            }
+              );
+            }}
           />
         ) : null}
 
@@ -856,13 +965,14 @@ export default function App() {
         {isLoggedIn && activeTab === 'support' && supportChannel === 'admin' ? (
           <AdminSupportDashboard
             onBack={() => setSupportChannel('center')}
-            onNotifyAssignment={() =>
+            onNotifyAssignment={(info) => {
+              setAdminUnreadCount((c) => c + 1);
               sendWellnessNotification(
-                'Admin Queue',
-                'A new support conversation has arrived.',
+                info?.title || 'Admin Queue',
+                info?.body || 'A new support conversation has arrived.',
                 setToast
-              )
-            }
+              );
+            }}
           />
         ) : null}
 
