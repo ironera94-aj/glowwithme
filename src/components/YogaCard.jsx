@@ -1,22 +1,48 @@
+import { useEffect, useRef, useState } from 'react';
 import { Play, CheckCircle2 } from 'lucide-react';
 import { YogaPoseGlyph } from './WellnessIllustrations';
 
 export default function YogaCard({ pose, isCompletedToday, onSelect }) {
+  const cardRef = useRef(null);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setIsVisible(true);
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '120px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <button type="button" className="yoga-card" onClick={() => onSelect(pose)}>
+    <button ref={cardRef} type="button" className="yoga-card" onClick={() => onSelect(pose)}>
       <div className="yoga-card-thumb">
         <YogaPoseGlyph size={40} />
-        <video
-          className="yoga-card-video-thumb"
-          src={`${pose.videoPath}#t=0.5`}
-          muted
-          playsInline
-          preload="metadata"
-          aria-hidden="true"
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-          }}
-        />
+        {isVisible ? (
+          <video
+            className="yoga-card-video-thumb"
+            src={`${pose.videoPath}#t=0.5`}
+            muted
+            playsInline
+            preload="metadata"
+            aria-hidden="true"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+          />
+        ) : null}
         <span
           className="pill-badge"
           style={{
@@ -44,23 +70,19 @@ export default function YogaCard({ pose, isCompletedToday, onSelect }) {
               display: 'inline-flex',
               zIndex: 2,
             }}
-            title="Completed today"
+            aria-label="Completed today"
           >
-            <CheckCircle2 size={15} />
+            <CheckCircle2 size={14} />
           </span>
         ) : null}
       </div>
 
-      <div className="stack-sm" style={{ gap: 4 }}>
-        <div style={{ fontWeight: 700, fontSize: '0.86rem', lineHeight: 1.28 }}>{pose.name}</div>
-        <div className="row-between">
-          <span className="pill-badge" style={{ fontSize: '0.65rem', padding: '2px 7px' }}>
-            {pose.difficulty}
-          </span>
-          <span className="muted-note" style={{ fontSize: '0.7rem', color: 'var(--primary)' }}>
-            {pose.steps.length} steps
-          </span>
-        </div>
+      <div style={{ fontWeight: 600, fontSize: '0.88rem', lineHeight: 1.25 }}>{pose.name}</div>
+      <div className="row-between">
+        <span className="muted-note">{pose.category}</span>
+        <span className="pill-badge" style={{ fontSize: '0.64rem', padding: '2px 7px' }}>
+          {pose.difficulty}
+        </span>
       </div>
     </button>
   );

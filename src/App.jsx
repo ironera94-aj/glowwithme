@@ -1,22 +1,23 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { Bell, X, LogOut } from 'lucide-react';
 import IOSNavigation from './components/IOSNavigation';
 import { BrandLogoMark } from './components/WellnessIllustrations';
 import Home from './pages/Home';
-import Meals from './pages/Meals';
-import Yoga from './pages/Yoga';
-import YogaDetails from './pages/YogaDetails';
-import Activity from './pages/Activity';
-import Profile from './pages/Profile';
 import Login from './pages/Login';
-import CycleCalendar from './pages/CycleCalendar';
-import Symptoms from './pages/Symptoms';
-import Mood from './pages/Mood';
-import Sleep from './pages/Sleep';
-import SupportCenter from './pages/SupportCenter';
-import HumanChat from './pages/HumanChat';
-import BloomAIChat from './pages/BloomAIChat';
-import AdminSupportDashboard from './pages/AdminSupportDashboard';
+
+const Meals = lazy(() => import('./pages/Meals'));
+const Yoga = lazy(() => import('./pages/Yoga'));
+const YogaDetails = lazy(() => import('./pages/YogaDetails'));
+const Activity = lazy(() => import('./pages/Activity'));
+const Profile = lazy(() => import('./pages/Profile'));
+const CycleCalendar = lazy(() => import('./pages/CycleCalendar'));
+const Symptoms = lazy(() => import('./pages/Symptoms'));
+const Mood = lazy(() => import('./pages/Mood'));
+const Sleep = lazy(() => import('./pages/Sleep'));
+const SupportCenter = lazy(() => import('./pages/SupportCenter'));
+const HumanChat = lazy(() => import('./pages/HumanChat'));
+const BloomAIChat = lazy(() => import('./pages/BloomAIChat'));
+const AdminSupportDashboard = lazy(() => import('./pages/AdminSupportDashboard'));
 import { clearChatSessionTokens, logoutSessionTokens } from './utils/chatClient';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useAccelerometerSteps } from './hooks/useAccelerometerSteps';
@@ -602,6 +603,7 @@ export default function App() {
       ) : null}
 
       <main>
+        <Suspense fallback={<div className="glass-card muted-note">Loading...</div>}>
         {!isLoggedIn ? (
           <Login
             initialProfile={profile}
@@ -886,6 +888,7 @@ export default function App() {
             onAppLockChanged={setPinEnabled}
           />
         ) : null}
+        </Suspense>
       </main>
 
       </div>
