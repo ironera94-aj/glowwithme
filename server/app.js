@@ -17,6 +17,32 @@ import { generateBloomAIReply, getGeminiConfig } from './geminiService.js';
 const MAX_BODY_BYTES = 32 * 1024;
 const MAX_MESSAGE_LEN = 2000;
 
+const VALID_SUPPORT_CATEGORIES = new Set([
+  'General PCOS Support',
+  'Menstrual Cycle & Period Tracking',
+  'Symptoms & Wellness Tracking',
+  'Nutrition & Meal Planning',
+  'Yoga & Physical Activity',
+  'Water Intake & Hydration',
+  'Sleep & Stress Management',
+  'App Technical Issues',
+  'Account & Login Support',
+  'Billing & Subscription',
+  'Other Questions',
+]);
+
+const VALID_WORKFLOW_STAGES = new Set([
+  'New Request',
+  'Greeting Sent',
+  'Understanding User Concern',
+  'Information Requested',
+  'Under Investigation',
+  'Waiting for User',
+  'Escalated to Specialist',
+  'Resolved',
+  'Closed',
+]);
+
 function cleanStr(val, max = 200) {
   if (typeof val !== 'string') return '';
   return val.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max);
@@ -533,6 +559,92 @@ export function createChatServer({
             ).run(noteId, convId, auth.userId, noteContent, now);
             const note = db.prepare('SELECT * FROM admin_notes WHERE id = ?').get(noteId);
             sendJson(res, 201, { note }, corsOrigin);
+            return;
+          }
+        }
+
+        const workflowMatch = /^\/api\/admin\/conversations\/([^/]+)\/workflow$/.exec(pathName);
+        if (workflowMatch) {
+          const convId = decodeURIComponent(workflowMatch[1]);
+          const conv = db.prepare('SELECT * FROM support_conversations WHERE id = ?').get(convId);
+          if (!conv) {
+            sendJson(res, 404, { error: 'Conversation not found.' }, corsOrigin);
+            return;
+          }
+          if (req.method === 'GET') {
+            const stageHistory = db
+              .prepare('SELECT * FROM support_stage_history WHERE conversation_id = ? ORDER BY created_at DESC')
+              .all(convId);
+            sendJson(
+              res,
+              200,
+              {
+                category: conv.category || 'General PCOS Support',
+                workflow_stage: conv.workflow_stage || 'New Request',
+                stageHistory,
+              },
+              corsOrigin
+            );
+            return;
+          }
+          if (req.method === 'PATCH') {
+            const body = await readJsonBody(req);
+            const nextCategory = body.category !== undefined ? cleanStr(body.category, 80) : conv.category;
+            const nextStage = body.stage !== undefined ? cleanStr(body.stage, 60) : conv.workflow_stage;
+
+            if (body.category !== undefined && !VALID_SUPPORT_CATEGORIES.has(nextCategory)) {
+              sendJson(res, 400, { error: 'Invalid support category.' }, corsOrigin);
+              return;
+            }
+            if (body.stage !== undefined && !VALID_WORKFLOW_STAGES.has(nextStage)) {
+              sendJson(res, 400, { error: 'Invalid workflow stage.' }, corsOrigin);
+              return;
+            }
+
+            const now = new Date().toISOString();
+            let nextStatus = conv.status;
+            let closedAt = conv.closed_at;
+            if (nextStage === 'Closed') {
+              nextStatus = 'closed';
+              closedAt = now;
+            } else if (nextStage === 'Resolved' && conv.status === 'waiting') {
+              nextStatus = 'active';
+            }
+
+            db.prepare(
+              `UPDATE support_conversations
+               SET category = ?, workflow_stage = ?, status = ?, closed_at = ?, updated_at = ?
+               WHERE id = ?`
+            ).run(
+              nextCategory || 'General PCOS Support',
+              nextStage || 'New Request',
+              nextStatus,
+              closedAt,
+              now,
+              convId
+            );
+
+            if (body.stage !== undefined && nextStage !== conv.workflow_stage) {
+              const adminUser = db.prepare('SELECT display_name FROM users WHERE id = ?').get(auth.userId);
+              db.prepare(
+                `INSERT INTO support_stage_history (id, conversation_id, stage, changed_by_admin_id, changed_by_name, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?)`
+              ).run(generateId('stg'), convId, nextStage, auth.userId, adminUser?.display_name || 'admin', now);
+            }
+
+            const updated = db
+              .prepare(
+                `SELECT c.*, u.display_name as user_name
+                 FROM support_conversations c
+                 JOIN users u ON u.id = c.user_id
+                 WHERE c.id = ?`
+              )
+              .get(convId);
+            const stageHistory = db
+              .prepare('SELECT * FROM support_stage_history WHERE conversation_id = ? ORDER BY created_at DESC')
+              .all(convId);
+            wsHub.broadcastAdmins({ type: 'conversation:updated', conversation: updated });
+            sendJson(res, 200, { conversation: updated, stageHistory }, corsOrigin);
             return;
           }
         }

@@ -283,6 +283,54 @@ try {
     walk(path.resolve(process.cwd(), 'src'));
   });
 
+  await test('admin workflow: category, stages, timestamped history, and loggedInUsersCount', async () => {
+    const freshUser = await req('/api/auth/session', {
+      method: 'POST',
+      body: { displayName: 'Priya' },
+    });
+    const freshToken = freshUser.data.token;
+    const convRes = await req('/api/support/conversations', {
+      method: 'POST',
+      token: freshToken,
+      body: { message: 'Need help with cycle calendar' },
+    });
+    const convId = convRes.data.conversation.id;
+
+    // Normal user is forbidden from workflow endpoints
+    const userWorkflowAttempt = await req(`/api/admin/conversations/${convId}/workflow`, {
+      method: 'PATCH',
+      token: freshToken,
+      body: { category: 'Menstrual Cycle & Period Tracking', stage: 'Greeting Sent' },
+    });
+    assert.equal(userWorkflowAttempt.status, 403);
+
+    // Invalid category / stage rejected
+    const badCat = await req(`/api/admin/conversations/${convId}/workflow`, {
+      method: 'PATCH',
+      token: admin.token,
+      body: { category: 'Not A Real Category' },
+    });
+    assert.equal(badCat.status, 400);
+
+    const upd = await req(`/api/admin/conversations/${convId}/workflow`, {
+      method: 'PATCH',
+      token: admin.token,
+      body: {
+        category: 'Menstrual Cycle & Period Tracking',
+        stage: 'Greeting Sent',
+      },
+    });
+    assert.equal(upd.status, 200);
+    assert.equal(upd.data.conversation.category, 'Menstrual Cycle & Period Tracking');
+    assert.equal(upd.data.conversation.workflow_stage, 'Greeting Sent');
+    assert.equal(upd.data.stageHistory.length, 1);
+    assert.equal(upd.data.stageHistory[0].stage, 'Greeting Sent');
+
+    const listRes = await req('/api/admin/conversations', { token: admin.token });
+    assert.equal(listRes.status, 200);
+    assert.ok(listRes.data.loggedInUsersCount >= 1);
+  });
+
   console.log(`\n${passed} dual-chat & security tests passed.`);
 } finally {
   server.close();

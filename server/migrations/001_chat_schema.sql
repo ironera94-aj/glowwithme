@@ -37,11 +37,23 @@ CREATE TABLE IF NOT EXISTS support_conversations (
   user_id TEXT NOT NULL,
   assigned_admin_id TEXT,
   status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'active', 'closed')),
+  category TEXT NOT NULL DEFAULT 'General PCOS Support',
+  workflow_stage TEXT NOT NULL DEFAULT 'New Request',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   closed_at TEXT,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (assigned_admin_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS support_stage_history (
+  id TEXT PRIMARY KEY,
+  conversation_id TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  changed_by_admin_id TEXT,
+  changed_by_name TEXT NOT NULL DEFAULT 'admin',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (conversation_id) REFERENCES support_conversations(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS support_messages (
@@ -93,5 +105,6 @@ CREATE INDEX IF NOT EXISTS idx_support_conv_status ON support_conversations(stat
 CREATE INDEX IF NOT EXISTS idx_support_msg_conv ON support_messages(conversation_id, created_at ASC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_support_msg_dedup ON support_messages(conversation_id, client_msg_id) WHERE client_msg_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_admin_notes_conv ON admin_notes(conversation_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_stage_history_conv ON support_stage_history(conversation_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ai_conv_user ON ai_conversations(user_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ai_msg_conv ON ai_messages(conversation_id, created_at ASC);

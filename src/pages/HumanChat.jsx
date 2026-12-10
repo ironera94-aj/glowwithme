@@ -387,6 +387,14 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
                 const isMine = m.sender_role === 'user';
                 return (
                   <div key={m.id} className={`chat-bubble-row ${isMine ? 'mine' : 'theirs'}`}>
+                    {!isMine ? (
+                      <span
+                        className="muted-note"
+                        style={{ fontSize: '0.67rem', fontWeight: 600, color: 'var(--primary)' }}
+                      >
+                        Human Support Representative
+                      </span>
+                    ) : null}
                     <div className="chat-bubble">{m.message_content}</div>
                     <span className="muted-note" style={{ fontSize: '0.67rem' }}>
                       {formatTimeShort(m.created_at)}

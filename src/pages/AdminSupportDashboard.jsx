@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { IOSGlassCard, IOSSegmentedControl } from '../components/IOSPrimitives';
 import PasswordInput from '../components/PasswordInput';
+import AdminTemplatePanel from '../components/AdminTemplatePanel';
+import { SUPPORT_CATEGORIES, WORKFLOW_STAGES } from '../data/adminTemplates';
 import {
   apiFetch,
   getStoredAdminToken,
@@ -35,6 +37,8 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
   const [notes, setNotes] = useState([]);
+  const [stageHistory, setStageHistory] = useState([]);
+  const [showStageHistory, setShowStageHistory] = useState(false);
   const [replyDraft, setReplyDraft] = useState('');
   const [noteDraft, setNoteDraft] = useState('');
   const [unreadMap, setUnreadMap] = useState({});
@@ -55,14 +59,18 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
   }, []);
 
   const loadThreadAndNotes = useCallback(async (tok, convId) => {
-    const [mData, nData] = await Promise.all([
+    const [mData, nData, wData] = await Promise.all([
       apiFetch(`/api/support/conversations/${encodeURIComponent(convId)}/messages?limit=50`, {
         token: tok,
       }),
       apiFetch(`/api/admin/conversations/${encodeURIComponent(convId)}/notes`, { token: tok }),
+      apiFetch(`/api/admin/conversations/${encodeURIComponent(convId)}/workflow`, { token: tok }).catch(
+        () => ({ stageHistory: [] })
+      ),
     ]);
     setMessages(mData.messages || []);
     setNotes(nData.notes || []);
+    setStageHistory(wData.stageHistory || []);
   }, []);
 
   useEffect(() => {
@@ -169,6 +177,27 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
     setConversations((prev) =>
       prev.map((c) => (c.id === data.conversation.id ? data.conversation : c))
     );
+  };
+
+  const handleUpdateWorkflow = async (patch) => {
+    if (!activeConv || !adminToken) return;
+    const data = await apiFetch(
+      `/api/admin/conversations/${encodeURIComponent(activeConv.id)}/workflow`,
+      {
+        method: 'PATCH',
+        token: adminToken,
+        body: patch,
+      }
+    );
+    if (data.conversation) {
+      setActiveConv(data.conversation);
+      setConversations((prev) =>
+        prev.map((c) => (c.id === data.conversation.id ? data.conversation : c))
+      );
+    }
+    if (Array.isArray(data.stageHistory)) {
+      setStageHistory(data.stageHistory);
+    }
   };
 
   const handleDeleteConversation = async (convId) => {
@@ -364,37 +393,104 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
               </div>
 
               {activeConv ? (
-                <div className="row-center" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn-secondary" onClick={handleAssignSelf}>
-                    Assign to Me
-                  </button>
-                  {activeConv.status !== 'closed' ? (
+                <div className="stack-sm" style={{ width: '100%' }}>
+                  <div className="row-center" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    <button type="button" className="btn-secondary" onClick={handleAssignSelf}>
+                      Assign to Me
+                    </button>
+                    {activeConv.status !== 'closed' ? (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => handleUpdateStatus('closed')}
+                      >
+                        <CheckCircle2 size={13} /> Resolve
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => handleUpdateStatus('active')}
+                      >
+                        <RefreshCw size={13} /> Reopen
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className="btn-secondary"
-                      onClick={() => handleUpdateStatus('closed')}
+                      className="btn-danger-soft"
+                      style={{ padding: '8px 11px', fontSize: '0.78rem' }}
+                      onClick={() => handleDeleteConversation(activeConv.id)}
+                      aria-label="Delete conversation"
+                      title="Delete conversation"
                     >
-                      <CheckCircle2 size={13} /> Resolve
+                      <Trash2 size={13} /> Delete
                     </button>
-                  ) : (
+                  </div>
+
+                  <div className="row-center" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    <select
+                      className="input-glass"
+                      style={{ flex: 1, minWidth: 160, padding: '5px 8px', fontSize: '0.74rem' }}
+                      value={activeConv.category || 'General PCOS Support'}
+                      onChange={(e) => handleUpdateWorkflow({ category: e.target.value })}
+                      aria-label="Conversation category"
+                    >
+                      {SUPPORT_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className="input-glass"
+                      style={{ flex: 1, minWidth: 150, padding: '5px 8px', fontSize: '0.74rem' }}
+                      value={activeConv.workflow_stage || 'New Request'}
+                      onChange={(e) => handleUpdateWorkflow({ stage: e.target.value })}
+                      aria-label="Conversation workflow stage"
+                    >
+                      {WORKFLOW_STAGES.map((st) => (
+                        <option key={st} value={st}>
+                          Stage: {st}
+                        </option>
+                      ))}
+                    </select>
                     <button
                       type="button"
-                      className="btn-secondary"
-                      onClick={() => handleUpdateStatus('active')}
+                      className="btn-ghost"
+                      style={{ padding: '4px 8px', fontSize: '0.72rem' }}
+                      onClick={() => setShowStageHistory((v) => !v)}
                     >
-                      <RefreshCw size={13} /> Reopen
+                      History ({stageHistory.length})
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-danger-soft"
-                    style={{ padding: '8px 11px', fontSize: '0.78rem' }}
-                    onClick={() => handleDeleteConversation(activeConv.id)}
-                    aria-label="Delete conversation"
-                    title="Delete conversation"
-                  >
-                    <Trash2 size={13} /> Delete
-                  </button>
+                  </div>
+
+                  {showStageHistory ? (
+                    <div
+                      className="stack-sm"
+                      style={{
+                        maxHeight: 110,
+                        overflowY: 'auto',
+                        padding: 8,
+                        borderRadius: 10,
+                        background: 'var(--champagne-soft)',
+                      }}
+                    >
+                      {stageHistory.length > 0 ? (
+                        stageHistory.map((h) => (
+                          <div key={h.id} className="row-between" style={{ fontSize: '0.7rem' }}>
+                            <span>
+                              <strong>{h.stage}</strong> by {h.changed_by_name}
+                            </span>
+                            <span className="muted-note">{formatTimeShort(h.created_at)}</span>
+                          </div>
+                        ))
+                      ) : (
+                        <span className="muted-note" style={{ fontSize: '0.7rem' }}>
+                          No stage changes recorded yet.
+                        </span>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -413,13 +509,29 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
               })}
             </div>
 
+            {activeConv ? (
+              <AdminTemplatePanel
+                userName={activeConv.user_name}
+                selectedCategory={activeConv.category || 'General PCOS Support'}
+                onSelectCategory={(category) => handleUpdateWorkflow({ category })}
+                onInsertTemplate={(text) => setReplyDraft(text)}
+              />
+            ) : null}
+
             <form className="chat-composer" onSubmit={handleSendReply}>
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 className="input-glass"
-                placeholder="Reply to user..."
+                style={{ resize: 'none', lineHeight: 1.35 }}
+                placeholder="Reply to user (edit templates here before sending)..."
                 disabled={!activeConv}
                 value={replyDraft}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendReply(e);
+                  }
+                }}
                 onChange={(e) => {
                   setReplyDraft(e.target.value);
                   if (activeConv?.id) {
