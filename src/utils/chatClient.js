@@ -2,16 +2,22 @@ const USER_TOKEN_KEY = 'lunaflow_chat_user_token';
 const USER_ID_KEY = 'lunaflow_chat_user_id';
 const ADMIN_TOKEN_KEY = 'lunaflow_chat_admin_token';
 const API_BASE_KEY = 'lunaflow_api_base_url';
-const REQUEST_TIMEOUT_MS = 8000;
+const DEFAULT_PROD_API_BASE_URL = 'https://glowwithme-chat-server.onrender.com';
+const REQUEST_TIMEOUT_MS = 25000;
 const MAX_WS_RETRIES = 3;
 
 export function getApiBaseUrl() {
   try {
     const stored = window.localStorage.getItem(API_BASE_KEY) || '';
     const envUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '';
-    return String(stored || envUrl).trim().replace(/\/+$/, '');
+    const isLocalHttp =
+      typeof window !== 'undefined' &&
+      window.location?.protocol === 'http:' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    const fallback = !isLocalHttp ? DEFAULT_PROD_API_BASE_URL : '';
+    return String(stored || envUrl || fallback).trim().replace(/\/+$/, '');
   } catch {
-    return '';
+    return DEFAULT_PROD_API_BASE_URL;
   }
 }
 
