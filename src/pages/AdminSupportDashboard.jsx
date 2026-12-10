@@ -75,6 +75,11 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
 
   useEffect(() => {
     if (!adminToken) return undefined;
+    apiFetch('/api/admin/presence', {
+      method: 'POST',
+      token: adminToken,
+      body: { status: 'online' },
+    }).catch(() => {});
     loadConversations(adminToken, statusFilter, searchQuery).catch(() => {});
 
     const client = connectChatWebSocket(adminToken, {

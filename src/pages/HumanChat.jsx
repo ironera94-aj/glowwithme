@@ -74,7 +74,14 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
   useEffect(() => {
     if (!token) return undefined;
     const client = connectChatWebSocket(token, {
-      onStatusChange: (st) => setWsState(st),
+      onStatusChange: (st) => {
+        setWsState(st);
+        if (st === 'connected') {
+          apiFetch('/api/support/status')
+            .then((s) => setAdminStatus(s.adminAvailability || 'offline'))
+            .catch(() => {});
+        }
+      },
       onEvent: (evt) => {
         if (evt.type === 'presence' && evt.adminAvailability) {
           setAdminStatus(evt.adminAvailability);

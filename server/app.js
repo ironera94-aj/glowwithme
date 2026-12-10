@@ -285,6 +285,13 @@ export function createChatServer({
 
       if (req.method === 'POST' && pathName === '/api/auth/logout') {
         revokeSession(db, rawToken);
+        if (auth.role === 'admin') {
+          db.prepare(
+            `INSERT INTO admin_presence (admin_id, status, updated_at) VALUES (?, 'offline', ?)
+             ON CONFLICT(admin_id) DO UPDATE SET status = 'offline', updated_at = excluded.updated_at`
+          ).run(auth.userId, new Date().toISOString());
+          wsHub.broadcastAll({ type: 'presence', adminAvailability: getAdminAvailability() });
+        }
         sendJson(res, 200, { ok: true }, corsOrigin);
         return;
       }
