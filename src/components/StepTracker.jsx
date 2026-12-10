@@ -132,12 +132,16 @@ export default function StepTracker({
             ) : null}
           </div>
           <div className="row-between">
-            <span>Linear Accel:</span>
+            <span>Smoothed Vertical Accel:</span>
             <strong>{Number(stepDebugData.accel || 0).toFixed(2)} m/s²</strong>
           </div>
           <div className="row-between">
             <span>Rotation Rate:</span>
             <strong>{Math.round(Number(stepDebugData.rotation || 0))} deg/s</strong>
+          </div>
+          <div className="row-between">
+            <span>Armed State:</span>
+            <strong>{stepDebugData.armed ? 'Armed (< 0.8)' : 'Disarmed (wait < 0.8)'}</strong>
           </div>
           <div className="row-between">
             <span>Walking Streak:</span>

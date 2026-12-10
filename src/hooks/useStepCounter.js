@@ -3,41 +3,38 @@ import { Capacitor } from '@capacitor/core';
 import { CapacitorPedometer } from '@capgo/capacitor-pedometer';
 
 /**
- * Tunable constants for walking-pattern step detection.
+ * Tunable constants for hysteresis walking-pattern step detection.
  * Adjust these if counting is too sensitive or misses steps.
  */
 export const STEP_DETECTOR_CONFIG = {
-  GRAVITY_TAU_S: 0.8,        // Time constant (s) for gravity low-pass filter
-  SMOOTH_TAU_S: 0.05,        // Time constant (s) for vertical acceleration smoothing
-  MIN_PEAK_ACCEL: 1.2,       // Minimum m/s² along gravity axis to count as a step
-  MAX_PEAK_ACCEL: 8.0,       // Maximum m/s² (peaks above this = shake, resets streak)
-  REFRACTORY_MS: 400,        // Minimum ms between accepted steps (refractory period)
+  GRAVITY_TAU_MS: 1500,      // Time constant (ms) for gravity low-pass filter
+  SMOOTH_TAU_MS: 80,         // Time constant (ms) for vertical acceleration smoothing
+  HIGH_THRESHOLD: 1.5,       // Smoothed signal (m/s²) must rise above HIGH while armed
+  LOW_THRESHOLD: 0.8,        // Smoothed signal (m/s²) must fall below LOW to re-arm
+  MAX_PEAK_ACCEL: 8.0,       // Peaks above this (m/s²) = shake, resets streak
+  MIN_STEP_INTERVAL_MS: 350, // Minimum ms between consecutive steps
   MAX_STEP_INTERVAL_MS: 950, // Maximum ms between steps before walking rhythm resets
   MAX_ROTATION_DEG_S: 250,   // Max rotation rate (deg/s); higher = shake or flick
-  ADAPTIVE_RATIO: 0.6,       // Peak must be >= 60% of recent avg accepted peak (post-streak)
-  ADAPTIVE_WINDOW: 6,        // Number of recent accepted peaks averaged for adaptive threshold
-  STREAK_REQUIRED: 5,        // Consecutive valid steps required before counting starts
+  STREAK_REQUIRED: 3,        // Consecutive valid steps required before counting starts
 };
 
 const DEBUG_LOG_WINDOW_MS = 30_000;
 
 /**
- * Pure walking-pattern step detector state machine.
- * Uses signed vertical acceleration (projected onto gravity) so each step produces one peak.
+ * Pure hysteresis walking-pattern step detector.
+ * Projects linear acceleration onto gravity (signed vertical component) and uses
+ * HIGH/LOW hysteresis thresholds so multiple ripples per step count as 1 step.
  */
 export function createStepDetector(config = STEP_DETECTOR_CONFIG) {
   let gravity = null;
   let prevSmoothed = 0;
-  let s0 = 0;
-  let s1 = 0;
-  let sampleCount = 0;
   let lastSampleTime = 0;
 
-  let lastPeakTime = 0;
+  let armed = true;
+  let lastStepTime = 0;
   let streak = 0;
   let streakConfirmed = false;
   let heldSteps = 0;
-  let recentPeaks = [];
   let sessionSteps = 0;
   let lastReason = 'Waiting for walking rhythm';
 
@@ -45,18 +42,15 @@ export function createStepDetector(config = STEP_DETECTOR_CONFIG) {
     streak = 0;
     streakConfirmed = false;
     heldSteps = 0;
-    lastPeakTime = 0;
-    recentPeaks = [];
+    lastStepTime = 0;
     if (reason) lastReason = reason;
   };
 
   const resetAll = () => {
     gravity = null;
     prevSmoothed = 0;
-    s0 = 0;
-    s1 = 0;
-    sampleCount = 0;
     lastSampleTime = 0;
+    armed = true;
     sessionSteps = 0;
     resetStreak('Detector reset');
   };
@@ -66,32 +60,33 @@ export function createStepDetector(config = STEP_DETECTOR_CONFIG) {
     ay = 0,
     az = 0,
     hasGravity = true,
-    intervalSec = null,
+    intervalMs = null,
     rotAlpha = 0,
     rotBeta = 0,
     rotGamma = 0,
     timestamp = Date.now(),
   }) => {
-    // Guard against duplicate timestamps (e.g. duplicate event dispatch)
+    // Guard against duplicate timestamps
     if (lastSampleTime > 0 && timestamp <= lastSampleTime) {
       return {
         stepsAdded: 0,
         accel: prevSmoothed,
         rotation: 0,
+        armed,
         streak,
         sessionSteps,
-        peakEvent: null,
+        stepEvent: null,
         reason: lastReason,
       };
     }
 
-    const rawDtSec =
-      typeof intervalSec === 'number' && Number.isFinite(intervalSec) && intervalSec > 0
-        ? intervalSec
+    const rawDtMs =
+      typeof intervalMs === 'number' && Number.isFinite(intervalMs) && intervalMs > 0
+        ? intervalMs
         : lastSampleTime > 0
-          ? (timestamp - lastSampleTime) / 1000
-          : 0.02;
-    const dtSec = Math.min(0.25, Math.max(0.005, rawDtSec));
+          ? timestamp - lastSampleTime
+          : 20;
+    const dtMs = Math.min(250, Math.max(5, rawDtMs));
     lastSampleTime = timestamp;
 
     const x = Number(ax) || 0;
@@ -104,7 +99,7 @@ export function createStepDetector(config = STEP_DETECTOR_CONFIG) {
       if (!gravity) {
         gravity = { x, y, z };
       } else {
-        const gAlpha = config.GRAVITY_TAU_S / (config.GRAVITY_TAU_S + dtSec);
+        const gAlpha = config.GRAVITY_TAU_MS / (config.GRAVITY_TAU_MS + dtMs);
         gravity.x = gAlpha * gravity.x + (1 - gAlpha) * x;
         gravity.y = gAlpha * gravity.y + (1 - gAlpha) * y;
         gravity.z = gAlpha * gravity.z + (1 - gAlpha) * z;
@@ -116,17 +111,16 @@ export function createStepDetector(config = STEP_DETECTOR_CONFIG) {
       const gMag = Math.sqrt(gravity.x * gravity.x + gravity.y * gravity.y + gravity.z * gravity.z);
 
       if (gMag > 0.1) {
-        // Signed projection onto gravity direction -> 1 positive peak per step (not 2)
+        // Signed vertical component projected onto the gravity vector
         verticalAccel = (lx * gravity.x + ly * gravity.y + lz * gravity.z) / gMag;
       } else {
         verticalAccel = lz;
       }
     } else {
-      // Fallback when browser only provides linear acceleration without gravity
       verticalAccel = z;
     }
 
-    const sAlpha = dtSec / (config.SMOOTH_TAU_S + dtSec);
+    const sAlpha = dtMs / (config.SMOOTH_TAU_MS + dtMs);
     const smoothed = sAlpha * verticalAccel + (1 - sAlpha) * prevSmoothed;
     prevSmoothed = smoothed;
 
@@ -137,106 +131,95 @@ export function createStepDetector(config = STEP_DETECTOR_CONFIG) {
 
     // Reject high rotation (shaking or flicking the phone)
     if (rotation > config.MAX_ROTATION_DEG_S) {
-      resetStreak(`High rotation (${Math.round(rotation)} deg/s)`);
-      s0 = s1;
-      s1 = smoothed;
-      sampleCount += 1;
+      armed = false;
+      resetStreak(`Rejected: high rotation (${Math.round(rotation)} deg/s)`);
       return {
         stepsAdded: 0,
         accel: smoothed,
         rotation,
+        armed,
         streak,
         sessionSteps,
-        peakEvent: 'rejected',
+        stepEvent: 'rejected',
         reason: lastReason,
       };
     }
 
-    if (lastPeakTime > 0 && timestamp - lastPeakTime > config.MAX_STEP_INTERVAL_MS) {
+    // Reject shake spikes (> MAX_PEAK_ACCEL)
+    if (smoothed > config.MAX_PEAK_ACCEL) {
+      armed = false;
+      resetStreak(`Rejected: shake (${smoothed.toFixed(2)} m/s²)`);
+      return {
+        stepsAdded: 0,
+        accel: smoothed,
+        rotation,
+        armed,
+        streak,
+        sessionSteps,
+        stepEvent: 'rejected',
+        reason: lastReason,
+      };
+    }
+
+    if (lastStepTime > 0 && timestamp - lastStepTime > config.MAX_STEP_INTERVAL_MS) {
       resetStreak('Walking rhythm paused');
     }
 
     let stepsAdded = 0;
-    let peakEvent = null;
-    sampleCount += 1;
+    let stepEvent = null;
 
-    if (sampleCount >= 3) {
-      const s2 = smoothed;
-      const isLocalPeak = s1 > s0 && s1 >= s2;
+    // Re-arm only after signal falls below LOW_THRESHOLD
+    if (!armed && smoothed < config.LOW_THRESHOLD) {
+      armed = true;
+    }
 
-      if (isLocalPeak) {
-        if (s1 > config.MAX_PEAK_ACCEL) {
-          peakEvent = 'rejected';
-          resetStreak(`Too strong / shake (${s1.toFixed(2)} m/s²)`);
-        } else if (s1 >= config.MIN_PEAK_ACCEL) {
-          const dt = lastPeakTime > 0 ? timestamp - lastPeakTime : null;
+    // Trigger step only when armed and signal rises above HIGH_THRESHOLD
+    if (armed && smoothed > config.HIGH_THRESHOLD) {
+      armed = false;
+      const dt = lastStepTime > 0 ? timestamp - lastStepTime : null;
 
-          if (dt !== null && dt < config.REFRACTORY_MS) {
-            peakEvent = 'rejected';
-            lastReason = `Refractory (${dt} ms < ${config.REFRACTORY_MS} ms)`;
+      if (dt !== null && dt < config.MIN_STEP_INTERVAL_MS) {
+        stepEvent = 'rejected';
+        lastReason = `Rejected: min interval (${dt} ms < ${config.MIN_STEP_INTERVAL_MS} ms)`;
+      } else {
+        streak += 1;
+        lastStepTime = timestamp;
+        stepEvent = 'accepted';
+
+        if (!streakConfirmed) {
+          heldSteps += 1;
+          if (streak >= config.STREAK_REQUIRED) {
+            streakConfirmed = true;
+            stepsAdded = 1;
+            heldSteps -= 1;
+            sessionSteps += 1;
+            lastReason = `Accepted: streak confirmed (${streak}/${config.STREAK_REQUIRED})`;
           } else {
-            const avgPeak =
-              recentPeaks.length > 0
-                ? recentPeaks.reduce((a, b) => a + b, 0) / recentPeaks.length
-                : 0;
-            const adaptiveMin =
-              streakConfirmed && avgPeak > 0
-                ? Math.max(config.MIN_PEAK_ACCEL, avgPeak * config.ADAPTIVE_RATIO)
-                : config.MIN_PEAK_ACCEL;
-
-            if (s1 < adaptiveMin) {
-              peakEvent = 'rejected';
-              lastReason = `Below adaptive threshold (${s1.toFixed(2)} < ${adaptiveMin.toFixed(2)})`;
-            } else {
-              // Valid step peak
-              streak += 1;
-              lastPeakTime = timestamp;
-              recentPeaks.push(s1);
-              if (recentPeaks.length > config.ADAPTIVE_WINDOW) {
-                recentPeaks.shift();
-              }
-
-              peakEvent = 'accepted';
-              if (!streakConfirmed) {
-                heldSteps += 1;
-                if (streak >= config.STREAK_REQUIRED) {
-                  streakConfirmed = true;
-                  // Credit 1 step now; remaining heldSteps drip 1 at a time on subsequent samples
-                  stepsAdded = 1;
-                  heldSteps -= 1;
-                  sessionSteps += 1;
-                  lastReason = `Streak confirmed (${streak}/${config.STREAK_REQUIRED})`;
-                } else {
-                  lastReason = `Holding streak (${streak}/${config.STREAK_REQUIRED})`;
-                }
-              } else {
-                stepsAdded = 1;
-                sessionSteps += 1;
-                lastReason = `Accepted peak (${s1.toFixed(2)} m/s²)`;
-              }
-            }
+            lastReason = `Holding streak (${streak}/${config.STREAK_REQUIRED})`;
           }
+        } else {
+          stepsAdded = 1;
+          sessionSteps += 1;
+          lastReason = `Accepted: step (${smoothed.toFixed(2)} m/s²)`;
         }
       }
     }
 
-    // Drip held steps one at a time after streak is confirmed (never credit 5 at once)
+    // Drip held steps one at a time after streak confirmation
     if (stepsAdded === 0 && streakConfirmed && heldSteps > 0) {
       stepsAdded = 1;
       heldSteps -= 1;
       sessionSteps += 1;
     }
 
-    s0 = s1;
-    s1 = smoothed;
-
     return {
       stepsAdded,
       accel: smoothed,
       rotation,
+      armed,
       streak,
       sessionSteps,
-      peakEvent,
+      stepEvent,
       reason: lastReason,
     };
   };
@@ -265,6 +248,7 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
   const [debugData, setDebugData] = useState({
     accel: 0,
     rotation: 0,
+    armed: true,
     streak: 0,
     sessionSteps: 0,
     reason: 'Idle',
@@ -371,7 +355,7 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
 
       (async () => {
         try {
-          handle = await CapacitorPedometer.addListener('measurement', (evt) => {
+          const listenerHandle = await CapacitorPedometer.addListener('measurement', (evt) => {
             if (cancelled) return;
             const total = Number(evt?.numberOfSteps || 0);
             if (!Number.isFinite(total) || total <= prevNativeStepsRef.current) return;
@@ -387,23 +371,28 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
                 iso: new Date(now).toISOString(),
                 accel: 0,
                 rotation: 0,
+                armed: true,
                 streak: total,
-                peakEvent: 'accepted',
+                stepEvent: 'accepted',
                 reason: `Native pedometer (+${delta}, total=${total})`,
               });
               logBufferRef.current = nextLog;
               setDebugData({
                 accel: 0,
                 rotation: 0,
+                armed: true,
                 streak: total,
                 sessionSteps: total,
                 reason: `Native pedometer (+${delta})`,
               });
             }
           });
-          if (!cancelled) {
-            await CapacitorPedometer.startMeasurementUpdates();
+          if (cancelled) {
+            listenerHandle?.remove?.().catch(() => {});
+            return;
           }
+          handle = listenerHandle;
+          await CapacitorPedometer.startMeasurementUpdates();
         } catch {
           if (!cancelled) {
             setSourceMode('web');
@@ -433,10 +422,10 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
 
       const now = Date.now();
       const rot = event.rotationRate || {};
-      const intervalSec =
+      const intervalMs =
         typeof event.interval === 'number' && event.interval > 0
-          ? event.interval > 1
-            ? event.interval / 1000
+          ? event.interval <= 1
+            ? event.interval * 1000
             : event.interval
           : null;
 
@@ -445,7 +434,7 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
         ay: acc.y,
         az: acc.z,
         hasGravity,
-        intervalSec,
+        intervalMs,
         rotAlpha: rot.alpha,
         rotBeta: rot.beta,
         rotGamma: rot.gamma,
@@ -457,7 +446,7 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
       }
 
       if (debugEnabledRef.current) {
-        const shouldRecord = res.peakEvent !== null || now - lastDebugUpdateRef.current >= 150;
+        const shouldRecord = res.stepEvent !== null || now - lastDebugUpdateRef.current >= 150;
         if (shouldRecord) {
           const cutoff = now - DEBUG_LOG_WINDOW_MS;
           const nextLog = logBufferRef.current.filter((entry) => entry.ts >= cutoff);
@@ -466,8 +455,9 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
             iso: new Date(now).toISOString(),
             accel: res.accel,
             rotation: res.rotation,
+            armed: res.armed,
             streak: res.streak,
-            peakEvent: res.peakEvent,
+            stepEvent: res.stepEvent,
             reason: res.reason,
           });
           logBufferRef.current = nextLog;
@@ -478,6 +468,7 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
           setDebugData({
             accel: res.accel,
             rotation: res.rotation,
+            armed: res.armed,
             streak: res.streak,
             sessionSteps: res.sessionSteps,
             reason: res.reason,
@@ -524,8 +515,8 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
     if (recent.length === 0) return 'No step detector events in the last 30 seconds.';
     return recent
       .map((e) => {
-        const tag = e.peakEvent ? e.peakEvent.toUpperCase() : 'SAMPLE';
-        return `[${e.iso}] ${tag} | accel=${e.accel.toFixed(2)} m/s² | rot=${Math.round(e.rotation)} deg/s | streak=${e.streak} | ${e.reason}`;
+        const tag = e.stepEvent ? e.stepEvent.toUpperCase() : 'SAMPLE';
+        return `[${e.iso}] ${tag} | smoothed=${e.accel.toFixed(2)} m/s² | rot=${Math.round(e.rotation)} deg/s | armed=${e.armed} | streak=${e.streak} | ${e.reason}`;
       })
       .join('\n');
   }, []);

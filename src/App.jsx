@@ -229,6 +229,8 @@ export default function App() {
 
   const handleAddSteps = useCallback(
     (steps, source = 'device') => {
+      const safeSteps = Math.round(Number(steps || 0));
+      if (!Number.isFinite(safeSteps) || safeSteps <= 0) return;
       let reachedGoal = false;
       setStepsByDay((prev) => {
         const current = prev[todayKey] || [];
@@ -240,7 +242,7 @@ export default function App() {
               idx === existingIdx
                 ? {
                     ...e,
-                    steps: Number(e.steps || 0) + steps,
+                    steps: Number(e.steps || 0) + safeSteps,
                     timestamp: new Date().toISOString(),
                   }
                 : e
@@ -249,7 +251,7 @@ export default function App() {
             nextList = [
               {
                 id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                steps,
+                steps: safeSteps,
                 source: 'device',
                 timestamp: new Date().toISOString(),
               },
@@ -260,7 +262,7 @@ export default function App() {
           nextList = [
             {
               id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              steps,
+              steps: safeSteps,
               source,
               timestamp: new Date().toISOString(),
             },
