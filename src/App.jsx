@@ -495,7 +495,7 @@ export default function App() {
   const handleResetAllData = () => {
     // Remove every stored key (profile, logs, PIN...) rather than overwriting with defaults, then restart clean.
     clearAllAppData();
-    clearChatSessionTokens();
+    clearChatSessionTokens({ clearUserId: true });
     window.location.reload();
   };
 

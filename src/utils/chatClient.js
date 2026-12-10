@@ -50,10 +50,12 @@ export function getStoredAdminToken() {
   }
 }
 
-export function clearChatSessionTokens() {
+export function clearChatSessionTokens({ clearUserId = false } = {}) {
   try {
     window.localStorage.removeItem(USER_TOKEN_KEY);
-    window.localStorage.removeItem(USER_ID_KEY);
+    if (clearUserId) {
+      window.localStorage.removeItem(USER_ID_KEY);
+    }
     window.localStorage.removeItem(ADMIN_TOKEN_KEY);
   } catch {
     // ignore
