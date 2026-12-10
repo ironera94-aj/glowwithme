@@ -239,11 +239,18 @@ function getInitialSensorStatus() {
   return 'active';
 }
 
-export function useStepCounter({ enabled = true, onStep, debugEnabled = false }) {
+export function useStepCounter({
+  enabled = true,
+  initialDeviceSteps = 0,
+  onStep,
+  onSetTotalSteps,
+  debugEnabled = false,
+}) {
   const [status, setStatus] = useState(getInitialSensorStatus);
   const [sourceMode, setSourceMode] = useState(() =>
     typeof window !== 'undefined' && Capacitor.isNativePlatform() ? 'native' : 'web'
   );
+  const [nativePermissionDenied, setNativePermissionDenied] = useState(false);
   const [manuallyPaused, setManuallyPaused] = useState(false);
   const [debugData, setDebugData] = useState({
     accel: 0,
@@ -255,15 +262,20 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
   });
 
   const onStepRef = useRef(onStep);
+  const onSetTotalStepsRef = useRef(onSetTotalSteps);
   const debugEnabledRef = useRef(debugEnabled);
   const detectorRef = useRef(null);
   const lastDebugUpdateRef = useRef(0);
   const logBufferRef = useRef([]);
-  const prevNativeStepsRef = useRef(0);
+  const nativeBaselineRef = useRef(Number(initialDeviceSteps || 0));
 
   useEffect(() => {
     onStepRef.current = onStep;
   }, [onStep]);
+
+  useEffect(() => {
+    onSetTotalStepsRef.current = onSetTotalSteps;
+  }, [onSetTotalSteps]);
 
   useEffect(() => {
     debugEnabledRef.current = debugEnabled;
@@ -282,18 +294,19 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
           return;
         }
         setSourceMode('native');
-        let perm = await CapacitorPedometer.checkPermissions();
+        const perm = await CapacitorPedometer.checkPermissions();
         if (!active) return;
-        if (perm?.activityRecognition === 'prompt' || perm?.activityRecognition === 'prompt-with-rationale') {
-          perm = await CapacitorPedometer.requestPermissions();
-          if (!active) return;
-        }
         if (perm?.activityRecognition === 'granted') {
+          setNativePermissionDenied(false);
           setStatus('active');
-        } else {
-          // Fallback to devicemotion walking detector if native permission is denied
+        } else if (perm?.activityRecognition === 'denied') {
+          setNativePermissionDenied(true);
+          // Fallback to web motion sensor when native permission is denied
           setSourceMode('web');
           setStatus('DeviceMotionEvent' in window ? 'active' : 'denied');
+        } else {
+          // Show clear explanation UI before requesting Android 10+ / iOS permission
+          setStatus('prompt');
         }
       } catch {
         if (!active) return;
@@ -315,13 +328,18 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
       try {
         const res = await CapacitorPedometer.requestPermissions();
         if (res?.activityRecognition === 'granted') {
+          setNativePermissionDenied(false);
           setStatus('active');
           return true;
         }
-        setStatus('denied');
+        setNativePermissionDenied(true);
+        setSourceMode('web');
+        setStatus('DeviceMotionEvent' in window ? 'active' : 'denied');
         return false;
       } catch {
-        setStatus('denied');
+        setNativePermissionDenied(true);
+        setSourceMode('web');
+        setStatus('DeviceMotionEvent' in window ? 'active' : 'denied');
         return false;
       }
     }
@@ -355,41 +373,75 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
     if (Capacitor.isNativePlatform() && sourceMode === 'native') {
       let handle = null;
       let cancelled = false;
-      prevNativeStepsRef.current = 0;
+      let pollTimer = null;
+      const isIOS = Capacitor.getPlatform() === 'ios';
+
+      const applyNativeMeasurement = (numberOfSteps) => {
+        const measured = Math.max(0, Math.round(Number(numberOfSteps || 0)));
+        if (!Number.isFinite(measured)) return;
+        const totalForToday = isIOS ? measured : nativeBaselineRef.current + measured;
+        onSetTotalStepsRef.current?.(totalForToday);
+        if (debugEnabledRef.current) {
+          const now = Date.now();
+          const cutoff = now - DEBUG_LOG_WINDOW_MS;
+          const nextLog = logBufferRef.current.filter((e) => e.ts >= cutoff);
+          nextLog.push({
+            ts: now,
+            iso: new Date(now).toISOString(),
+            accel: 0,
+            rotation: 0,
+            armed: true,
+            streak: totalForToday,
+            stepEvent: 'accepted',
+            reason: `Native pedometer total=${totalForToday}`,
+          });
+          logBufferRef.current = nextLog;
+          setDebugData({
+            accel: 0,
+            rotation: 0,
+            armed: true,
+            streak: totalForToday,
+            sessionSteps: totalForToday,
+            reason: `Phone step counter (${totalForToday} today)`,
+          });
+        }
+      };
+
+      const refreshFromNative = async () => {
+        if (cancelled || document.visibilityState === 'hidden') return;
+        try {
+          if (isIOS) {
+            const startOfDay = new Date();
+            startOfDay.setHours(0, 0, 0, 0);
+            const res = await CapacitorPedometer.getMeasurement({
+              start: startOfDay.getTime(),
+              end: Date.now(),
+            });
+            if (!cancelled && res?.numberOfSteps !== undefined) {
+              applyNativeMeasurement(res.numberOfSteps);
+            }
+          } else {
+            const res = await CapacitorPedometer.getMeasurement();
+            if (!cancelled && res?.numberOfSteps !== undefined) {
+              applyNativeMeasurement(res.numberOfSteps);
+            }
+          }
+        } catch {
+          // ignore transient read errors
+        }
+      };
+
+      const handleVisibility = () => {
+        if (document.visibilityState === 'visible') {
+          refreshFromNative();
+        }
+      };
 
       (async () => {
         try {
           const listenerHandle = await CapacitorPedometer.addListener('measurement', (evt) => {
-            if (cancelled) return;
-            const total = Number(evt?.numberOfSteps || 0);
-            if (!Number.isFinite(total) || total <= prevNativeStepsRef.current) return;
-            const delta = total - prevNativeStepsRef.current;
-            prevNativeStepsRef.current = total;
-            onStepRef.current?.(delta);
-            if (debugEnabledRef.current) {
-              const now = Date.now();
-              const cutoff = now - DEBUG_LOG_WINDOW_MS;
-              const nextLog = logBufferRef.current.filter((e) => e.ts >= cutoff);
-              nextLog.push({
-                ts: now,
-                iso: new Date(now).toISOString(),
-                accel: 0,
-                rotation: 0,
-                armed: true,
-                streak: total,
-                stepEvent: 'accepted',
-                reason: `Native pedometer (+${delta}, total=${total})`,
-              });
-              logBufferRef.current = nextLog;
-              setDebugData({
-                accel: 0,
-                rotation: 0,
-                armed: true,
-                streak: total,
-                sessionSteps: total,
-                reason: `Native pedometer (+${delta})`,
-              });
-            }
+            if (cancelled || evt?.numberOfSteps === undefined) return;
+            applyNativeMeasurement(evt.numberOfSteps);
           });
           if (cancelled) {
             listenerHandle?.remove?.().catch(() => {});
@@ -397,6 +449,9 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
           }
           handle = listenerHandle;
           await CapacitorPedometer.startMeasurementUpdates();
+          await refreshFromNative();
+          pollTimer = window.setInterval(refreshFromNative, 5000);
+          document.addEventListener('visibilitychange', handleVisibility);
         } catch {
           if (!cancelled) {
             setSourceMode('web');
@@ -406,6 +461,8 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
 
       return () => {
         cancelled = true;
+        if (pollTimer) window.clearInterval(pollTimer);
+        document.removeEventListener('visibilitychange', handleVisibility);
         handle?.remove?.().catch(() => {});
         CapacitorPedometer.stopMeasurementUpdates().catch(() => {});
       };
@@ -525,13 +582,19 @@ export function useStepCounter({ enabled = true, onStep, debugEnabled = false })
       .join('\n');
   }, []);
 
+  const resetNativeBaseline = useCallback(() => {
+    nativeBaselineRef.current = 0;
+  }, []);
+
   return {
     status,
     sourceMode,
+    nativePermissionDenied,
     isListening,
     requestPermission,
     start: () => setManuallyPaused(false),
     stop: () => setManuallyPaused(true),
+    resetNativeBaseline,
     debugData,
     getDebugLogText,
   };

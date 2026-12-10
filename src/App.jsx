@@ -288,12 +288,48 @@ export default function App() {
     [todayKey, profile.stepGoal, setStepsByDay]
   );
 
-  const handleResetStepsToday = useCallback(() => {
-    setStepsByDay((prev) => ({
-      ...prev,
-      [todayKey]: [],
-    }));
-  }, [todayKey, setStepsByDay]);
+  const handleSetDeviceSteps = useCallback(
+    (totalSteps) => {
+      const safeTotal = Math.max(0, Math.round(Number(totalSteps || 0)));
+      if (!Number.isFinite(safeTotal)) return;
+      let reachedGoal = false;
+      setStepsByDay((prev) => {
+        const current = prev[todayKey] || [];
+        const existingIdx = current.findIndex((e) => e.source === 'device');
+        const nextList =
+          existingIdx >= 0
+            ? current.map((e, idx) =>
+                idx === existingIdx
+                  ? { ...e, steps: safeTotal, timestamp: new Date().toISOString() }
+                  : e
+              )
+            : [
+                {
+                  id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  steps: safeTotal,
+                  source: 'device',
+                  timestamp: new Date().toISOString(),
+                },
+                ...current,
+              ];
+        const newTotal = nextList.reduce((s, e) => s + Number(e.steps || 0), 0);
+        const prevTotal = current.reduce((s, e) => s + Number(e.steps || 0), 0);
+        if (prevTotal < profile.stepGoal && newTotal >= profile.stepGoal) {
+          reachedGoal = true;
+        }
+        return { ...prev, [todayKey]: nextList };
+      });
+      if (reachedGoal && lastStepGoalNotifiedDayRef.current !== todayKey) {
+        lastStepGoalNotifiedDayRef.current = todayKey;
+        sendWellnessNotification(
+          'Step Goal Reached!',
+          `You reached your ${profile.stepGoal.toLocaleString()} step goal today.`,
+          setToast
+        );
+      }
+    },
+    [todayKey, profile.stepGoal, setStepsByDay]
+  );
 
   const [debugStepPanel, setDebugStepPanel] = useState(false);
 
@@ -304,11 +340,25 @@ export default function App() {
     [handleAddSteps]
   );
 
+  const todayDeviceSteps = todayStepsEntries
+    .filter((e) => e.source === 'device')
+    .reduce((sum, e) => sum + Number(e.steps || 0), 0);
+
   const stepCounter = useStepCounter({
     enabled: Boolean(isLoggedIn && !locked),
+    initialDeviceSteps: todayDeviceSteps,
     debugEnabled: debugStepPanel,
     onStep: handleDetectedStep,
+    onSetTotalSteps: handleSetDeviceSteps,
   });
+
+  const handleResetStepsToday = useCallback(() => {
+    stepCounter.resetNativeBaseline?.();
+    setStepsByDay((prev) => ({
+      ...prev,
+      [todayKey]: [],
+    }));
+  }, [todayKey, setStepsByDay, stepCounter]);
 
   const handleAddWater = useCallback(
     (amount) => {
@@ -940,6 +990,7 @@ export default function App() {
             onUpdateStepGoal={(nextGoal) => handleUpdateProfile({ stepGoal: nextGoal })}
             accelerometerStatus={stepCounter.status}
             stepSourceMode={stepCounter.sourceMode}
+            nativePermissionDenied={stepCounter.nativePermissionDenied}
             onRequestAccelerometer={stepCounter.requestPermission}
             isStepListening={stepCounter.isListening}
             onStartStepCounter={stepCounter.start}

@@ -1,5 +1,16 @@
 import { useState, useEffect } from 'react';
-import { Footprints, Smartphone, Target, RotateCcw, Bug, Pause, Play, Copy } from 'lucide-react';
+import {
+  Footprints,
+  Smartphone,
+  Target,
+  RotateCcw,
+  Bug,
+  Pause,
+  Play,
+  Copy,
+  Settings,
+  Edit3,
+} from 'lucide-react';
 import { CircularProgress } from './ProgressCard';
 import { formatTimeShort } from '../utils/dateKey';
 import { STEP_DETECTOR_CONFIG } from '../hooks/useStepCounter';
@@ -9,10 +20,12 @@ const DEFAULT_STEP_GOAL = 6000;
 export default function StepTracker({
   goalSteps,
   entries,
+  onAddSteps,
   onResetStepsToday,
   onUpdateStepGoal,
   accelerometerStatus = 'active',
   stepSourceMode = 'web',
+  nativePermissionDenied = false,
   onRequestAccelerometer,
   isStepListening = true,
   onStartStepCounter,
@@ -23,6 +36,7 @@ export default function StepTracker({
   getStepDebugLog,
 }) {
   const [goalInput, setGoalInput] = useState(String(goalSteps || DEFAULT_STEP_GOAL));
+  const [manualSteps, setManualSteps] = useState('');
   const [targetNotice, setTargetNotice] = useState('');
   const [copiedLog, setCopiedLog] = useState(false);
 
@@ -53,18 +67,27 @@ export default function StepTracker({
     setTargetNotice(`Daily step target reset to ${DEFAULT_STEP_GOAL.toLocaleString()} steps.`);
   };
 
+  const handleManualSubmit = (e) => {
+    e.preventDefault();
+    const parsed = Number(manualSteps);
+    if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 100000) return;
+    onAddSteps?.(Math.round(parsed), 'manual');
+    setManualSteps('');
+  };
+
+  const activeSourceLabel =
+    stepSourceMode === 'native' ? 'Phone step counter' : 'Motion sensor';
+
   const statusLabel =
     accelerometerStatus === 'active'
       ? isStepListening
-        ? stepSourceMode === 'native'
-          ? 'Native Pedometer Active'
-          : 'Walking Detector Active'
-        : 'Paused'
+        ? activeSourceLabel
+        : `${activeSourceLabel} (Paused)`
       : accelerometerStatus === 'prompt'
         ? 'Permission Needed'
         : accelerometerStatus === 'denied'
           ? 'Permission Denied'
-          : 'Phone Accelerometer';
+          : activeSourceLabel;
 
   return (
     <div className="glass-card stack-md">
@@ -74,21 +97,10 @@ export default function StepTracker({
           <h3 className="section-title">Daily Step Tracker</h3>
         </div>
         <div className="row-center" style={{ gap: 6, flexWrap: 'wrap' }}>
-          {accelerometerStatus === 'prompt' && onRequestAccelerometer ? (
-            <button
-              type="button"
-              className="btn-secondary"
-              style={{ padding: '6px 11px', fontSize: '0.75rem' }}
-              onClick={onRequestAccelerometer}
-            >
-              <Smartphone size={13} /> Enable Accelerometer
-            </button>
-          ) : (
-            <span className="pill-badge" style={{ fontSize: '0.72rem' }}>
-              <Smartphone size={12} style={{ marginRight: 4 }} />
-              {statusLabel}
-            </span>
-          )}
+          <span className="pill-badge" style={{ fontSize: '0.72rem' }}>
+            <Smartphone size={12} style={{ marginRight: 4 }} />
+            {statusLabel}
+          </span>
 
           {accelerometerStatus === 'active' && onStartStepCounter && onStopStepCounter ? (
             <button
@@ -117,6 +129,66 @@ export default function StepTracker({
         </div>
       </div>
 
+      {/* Clear Permission Explanation Screen (Android 10+ ACTIVITY_RECOGNITION / iOS Motion) */}
+      {accelerometerStatus === 'prompt' && onRequestAccelerometer ? (
+        <div
+          className="stack-sm"
+          style={{
+            padding: 12,
+            borderRadius: 14,
+            background: 'var(--champagne-soft)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>
+            Allow Physical Activity / Step Counter
+          </div>
+          <p className="muted-note" style={{ fontSize: '0.76rem' }}>
+            GlowWithMe uses your phone&apos;s built-in step counter sensor so your walking steps are
+            counted accurately in your hand or pocket with minimal battery usage.
+          </p>
+          <button
+            type="button"
+            className="btn-primary"
+            style={{ alignSelf: 'flex-start', padding: '7px 14px', fontSize: '0.78rem' }}
+            onClick={onRequestAccelerometer}
+          >
+            <Smartphone size={14} /> Allow Step Counter
+          </button>
+        </div>
+      ) : null}
+
+      {/* Denied Permission Message + Open Settings Button */}
+      {nativePermissionDenied ? (
+        <div
+          className="stack-sm"
+          style={{
+            padding: 10,
+            borderRadius: 12,
+            background: 'rgba(217, 79, 108, 0.1)',
+          }}
+        >
+          <p className="muted-note" style={{ color: 'var(--danger-text)', fontSize: '0.75rem' }}>
+            Physical Activity permission was denied. Enable it in Settings to use your Phone step
+            counter, or keep using the Motion sensor fallback.
+          </p>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ alignSelf: 'flex-start', padding: '5px 11px', fontSize: '0.74rem' }}
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.GlowNative?.openAppSettings) {
+                window.GlowNative.openAppSettings();
+              } else {
+                onRequestAccelerometer?.();
+              }
+            }}
+          >
+            <Settings size={13} /> Open Settings
+          </button>
+        </div>
+      ) : null}
+
       {debugStepPanel && stepDebugData ? (
         <div
           className="stack-sm"
@@ -144,6 +216,10 @@ export default function StepTracker({
                 <Copy size={11} /> {copiedLog ? 'Copied!' : 'Copy log'}
               </button>
             ) : null}
+          </div>
+          <div className="row-between">
+            <span>Active Source:</span>
+            <strong>{activeSourceLabel}</strong>
           </div>
           <div className="row-between">
             <span>Smoothed Vertical Accel:</span>
@@ -195,11 +271,7 @@ export default function StepTracker({
               : `${Math.max(0, goalSteps - totalSteps).toLocaleString()} steps to go.`}
           </p>
           <p className="muted-note" style={{ fontSize: '0.74rem' }}>
-            {accelerometerStatus === 'unsupported'
-              ? 'Open on a mobile device with an accelerometer to count steps automatically.'
-              : accelerometerStatus === 'denied'
-                ? 'Enable Motion & Orientation Access in your phone browser settings to count steps.'
-                : `Counts steady walking automatically after ${STEP_DETECTOR_CONFIG.STREAK_REQUIRED} consecutive steps (ignores shaking & flicks).`}
+            Source: <strong>{activeSourceLabel}</strong>
           </p>
         </div>
       </div>
@@ -244,12 +316,31 @@ export default function StepTracker({
         </form>
       ) : null}
 
+      {/* Manual Step Entry */}
+      {onAddSteps ? (
+        <form onSubmit={handleManualSubmit} className="row-center" style={{ gap: 8 }}>
+          <input
+            type="number"
+            min="1"
+            max="100000"
+            className="input-glass"
+            placeholder="Add steps manually (e.g. 1500)"
+            value={manualSteps}
+            onChange={(e) => setManualSteps(e.target.value)}
+            aria-label="Manual step entry"
+          />
+          <button type="submit" className="btn-primary" style={{ whiteSpace: 'nowrap' }}>
+            <Edit3 size={14} /> Log Steps
+          </button>
+        </form>
+      ) : null}
+
       {latestEntry ? (
         <div className="history-item">
           <div>
             <strong>{totalSteps.toLocaleString()} steps today</strong>{' '}
             <span className="pill-badge" style={{ fontSize: '0.64rem', padding: '2px 7px' }}>
-              {stepSourceMode === 'native' ? 'Native Pedometer' : 'Phone Accelerometer'}
+              {activeSourceLabel}
             </span>
           </div>
           <div className="row-center" style={{ gap: 8 }}>
@@ -268,7 +359,7 @@ export default function StepTracker({
         </div>
       ) : (
         <p className="muted-note">
-          Walk steadily with your phone to start counting steps automatically.
+          Walk with your phone to start counting steps automatically.
         </p>
       )}
     </div>

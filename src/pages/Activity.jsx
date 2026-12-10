@@ -20,6 +20,7 @@ export default function Activity({
   onUpdateStepGoal,
   accelerometerStatus,
   stepSourceMode,
+  nativePermissionDenied,
   onRequestAccelerometer,
   isStepListening,
   onStartStepCounter,
@@ -86,6 +87,7 @@ export default function Activity({
         onUpdateStepGoal={onUpdateStepGoal}
         accelerometerStatus={accelerometerStatus}
         stepSourceMode={stepSourceMode}
+        nativePermissionDenied={nativePermissionDenied}
         onRequestAccelerometer={onRequestAccelerometer}
         isStepListening={isStepListening}
         onStartStepCounter={onStartStepCounter}
