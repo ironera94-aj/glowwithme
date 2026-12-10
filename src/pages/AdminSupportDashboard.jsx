@@ -75,12 +75,19 @@ export default function AdminSupportDashboard({ onBack, onNotifyAssignment }) {
 
   useEffect(() => {
     if (!adminToken) return undefined;
+    const handleAuthExpiry = (err) => {
+      if (err?.status === 401 || err?.status === 403) {
+        clearAdminToken();
+        setAdminToken('');
+        setAuthError('Admin session expired or server restarted. Please sign in again.');
+      }
+    };
     apiFetch('/api/admin/presence', {
       method: 'POST',
       token: adminToken,
       body: { status: 'online' },
-    }).catch(() => {});
-    loadConversations(adminToken, statusFilter, searchQuery).catch(() => {});
+    }).catch(handleAuthExpiry);
+    loadConversations(adminToken, statusFilter, searchQuery).catch(handleAuthExpiry);
 
     const client = connectChatWebSocket(adminToken, {
       onEvent: (evt) => {

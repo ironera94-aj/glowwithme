@@ -5,6 +5,7 @@ import {
   apiFetch,
   ensureUserChatSession,
   connectChatWebSocket,
+  clearChatSessionTokens,
 } from '../utils/chatClient';
 import { formatTimeShort } from '../utils/dateKey';
 
@@ -47,11 +48,24 @@ export default function HumanChat({ profileName, onBack, onNotifyReply }) {
         const statusData = await apiFetch('/api/support/status');
         if (active) setAdminStatus(statusData.adminAvailability || 'offline');
 
-        const tok = await ensureUserChatSession(profileName || 'Wellness Guest');
+        let tok = await ensureUserChatSession(profileName || 'Wellness Guest');
         if (!active) return;
         setToken(tok);
 
-        const listData = await apiFetch('/api/support/conversations', { token: tok });
+        let listData;
+        try {
+          listData = await apiFetch('/api/support/conversations', { token: tok });
+        } catch (err) {
+          if (err?.status === 401) {
+            clearChatSessionTokens();
+            tok = await ensureUserChatSession(profileName || 'Wellness Guest');
+            if (!active) return;
+            setToken(tok);
+            listData = await apiFetch('/api/support/conversations', { token: tok });
+          } else {
+            throw err;
+          }
+        }
         if (!active) return;
         const convs = listData.conversations || [];
         setConversations(convs);
